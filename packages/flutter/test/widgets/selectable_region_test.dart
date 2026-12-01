@@ -4397,6 +4397,116 @@ void main() {
         }
       });
 
+      for (final TextDirection direction in TextDirection.values) {
+        for (final bool hasSelectablePlaceholder in <bool>[false, true]) {
+          for (final bool moveOffscreen in <bool>[false, true]) {
+            testWidgets('partial selection survives scroll and text rebuild: $direction, '
+                'selectable placeholder $hasSelectablePlaceholder, offscreen $moveOffscreen', (
+              WidgetTester tester,
+            ) async {
+              final scroll = ScrollController(initialScrollOffset: 150);
+              addTearDown(scroll.dispose);
+              final suffix = ValueNotifier<String>('');
+              addTearDown(suffix.dispose);
+              final bool isRtl = direction == TextDirection.rtl;
+              final String before = isRtl ? 'אלף בית ' : 'alpha beta ';
+              final String middle = isRtl ? ' גימל דלת ' : ' bravo delta ';
+              final String after = isRtl ? ' הא וו' : ' omega end';
+              final String expected = isRtl ? 'מל ד' : 'avo d';
+              selectedContent = null;
+              await tester.pumpWidget(
+                TestWidgetsApp(
+                  home: Align(
+                    alignment: Alignment.topLeft,
+                    child: SizedBox(
+                      width: 700,
+                      height: 240,
+                      child: SingleChildScrollView(
+                        controller: scroll,
+                        child: _selectableRegion(
+                          onSelectionChanged: (SelectedContent? content) =>
+                              selectedContent = content,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              const SizedBox(height: 200),
+                              ValueListenableBuilder<String>(
+                                valueListenable: suffix,
+                                builder: (BuildContext context, String value, Widget? child) {
+                                  return RichText(
+                                    key: richTextKey,
+                                    textDirection: direction,
+                                    selectionRegistrar: SelectionContainer.maybeOf(context),
+                                    selectionColor: const Color(0x660000FF),
+                                    text: TextSpan(
+                                      style: const TextStyle(fontSize: 20),
+                                      children: <InlineSpan>[
+                                        TextSpan(text: before),
+                                        WidgetSpan(
+                                          child: hasSelectablePlaceholder
+                                              ? const Text('inline')
+                                              : const SizedBox(width: 20, height: 10),
+                                        ),
+                                        TextSpan(text: middle),
+                                        const WidgetSpan(child: SizedBox(width: 20, height: 10)),
+                                        TextSpan(text: '$after$value'),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                              const SizedBox(height: 800),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+              await tester.pumpAndSettle();
+              final RenderParagraph paragraph = tester.renderObject<RenderParagraph>(
+                find.byKey(richTextKey),
+              );
+              final int start = paragraph.text.toPlainText().indexOf(expected);
+              final TestGesture gesture = await tester.startGesture(
+                textOffsetToPosition(paragraph, start),
+                kind: PointerDeviceKind.mouse,
+              );
+              addTearDown(gesture.removePointer);
+              await tester.pump();
+              await gesture.moveTo(textOffsetToPosition(paragraph, start + expected.length));
+              await gesture.up();
+              await tester.pumpAndSettle();
+              expect(selectedContent?.plainText, expected);
+
+              scroll.jumpTo(moveOffscreen ? 350 : 0);
+              await tester.pumpAndSettle();
+              expect(selectedContent?.plainText, expected);
+              suffix.value = ' more';
+              await tester.pumpAndSettle();
+              expect(selectedContent?.plainText, expected);
+              expect(
+                paragraph.selections,
+                contains(TextSelection(baseOffset: start, extentOffset: start + expected.length)),
+              );
+
+              scroll.jumpTo(150);
+              await tester.pumpAndSettle();
+              expect(selectedContent?.plainText, expected);
+              tester.state<SelectableRegionState>(find.byType(SelectableRegion)).clearSelection();
+              await tester.pumpAndSettle();
+              expect(selectedContent, isNull);
+              scroll.jumpTo(0);
+              suffix.value = ' more again';
+              await tester.pumpAndSettle();
+              expect(selectedContent, isNull);
+              expect(paragraph.selections, isEmpty);
+            });
+          }
+        }
+      }
+
       // The second paragraph of issueSpans spans offsets 6 to 33.
       void expectSecondIssueParagraphSelected(WidgetTester tester, RenderParagraph paragraph) {
         expect(paragraph.selections, const <TextSelection>[

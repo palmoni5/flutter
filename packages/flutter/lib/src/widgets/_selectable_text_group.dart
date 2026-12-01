@@ -95,6 +95,44 @@ class _SelectableTextContainerDelegate extends StaticSelectionContainerDelegate 
   final ValueGetter<RenderParagraph> _paragraph;
   RenderParagraph get paragraph => _paragraph();
 
+  final Map<bool, Offset> _localSelectionEdges = <bool, Offset>{};
+
+  @override
+  void updateLastSelectionEdgeLocation({
+    required Offset globalSelectionEdgeLocation,
+    required bool forEnd,
+  }) {
+    if (paragraph.attached) {
+      _localSelectionEdges[forEnd] = paragraph.globalToLocal(globalSelectionEdgeLocation);
+    }
+    super.updateLastSelectionEdgeLocation(
+      globalSelectionEdgeLocation: globalSelectionEdgeLocation,
+      forEnd: forEnd,
+    );
+  }
+
+  @override
+  void clearInternalSelectionState() {
+    _localSelectionEdges.clear();
+    super.clearInternalSelectionState();
+  }
+
+  @override
+  void didChangeSelectables() {
+    // The group survives text updates, but its paragraph fragments may be
+    // replaced. Replay selection edges relative to the paragraph's current
+    // position so scrolling before an update does not select different text.
+    if (paragraph.attached) {
+      _localSelectionEdges.forEach((bool forEnd, Offset edge) {
+        super.updateLastSelectionEdgeLocation(
+          globalSelectionEdgeLocation: paragraph.localToGlobal(edge),
+          forEnd: forEnd,
+        );
+      });
+    }
+    super.didChangeSelectables();
+  }
+
   @override
   Matrix4 getTransformFrom(Selectable child) => child.getTransformTo(paragraph);
 

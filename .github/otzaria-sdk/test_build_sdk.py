@@ -16,6 +16,7 @@ class SourceGuards(unittest.TestCase):
         self.git("config", "user.email", "sdk-guard@example.invalid")
         self.git("config", "core.autocrlf", "false")
         self.git("remote", "add", "origin", "https://github.com/palmoni5/flutter.git")
+        self.write(".gitattributes", "*.dart text\n")
         self.source = self.write("packages/flutter/lib/sample.dart", "final value = 1;\n")
         self.write("bin/internal/engine.version", "4" * 40 + "\n")
         self.base = self.commit("base")
@@ -109,6 +110,20 @@ class SourceGuards(unittest.TestCase):
         for path in ("../outside", "/absolute", "C:/absolute", "a\\b"):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 sdk.checked_path(self.root, path)
+
+    def test_text_checkouts_must_keep_the_pinned_source_bytes(self):
+        self.git("config", "core.eol", "crlf")
+        self.source.unlink()
+        self.git("checkout", "HEAD", "--", "packages/flutter/lib/sample.dart")
+        self.assertIn(b"\r\n", self.source.read_bytes())
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        with self.assertRaisesRegex(ValueError, "source SHA-256 mismatch"):
+            sdk.verify(self.root)
+        self.git("config", "core.eol", "lf")
+        self.source.unlink()
+        self.git("checkout", "HEAD", "--", "packages/flutter/lib/sample.dart")
+        self.assertNotIn(b"\r\n", self.source.read_bytes())
+        sdk.verify(self.root)
 
 
 if __name__ == "__main__":
