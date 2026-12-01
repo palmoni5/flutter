@@ -1,7 +1,10 @@
 import json
+import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
+import zipfile
 
 import build_sdk as sdk
 
@@ -124,6 +127,85 @@ class SourceGuards(unittest.TestCase):
         self.git("checkout", "HEAD", "--", "packages/flutter/lib/sample.dart")
         self.assertNotIn(b"\r\n", self.source.read_bytes())
         sdk.verify(self.root)
+
+    def add_tracked_windows_links(self):
+        links = {
+            "file-link": "packages/flutter/lib/sample.dart",
+            "directory-link": "packages/flutter",
+        }
+        self.git("config", "--local", "core.symlinks", "false")
+        for name, target in links.items():
+            blob = subprocess.check_output(
+                ["git", "hash-object", "-w", "--stdin"],
+                cwd=self.root, input=target.encode("utf-8"),
+            ).decode("ascii").strip()
+            self.git("update-index", "--add", "--cacheinfo", f"120000,{blob},{name}")
+        self.git("commit", "-qm", "tracked file and directory links")
+        self.git("checkout-index", "--force", "--", *links)
+        return links
+
+    def test_windows_zip_preserves_git_links_and_local_checkout_policy(self):
+        links = self.add_tracked_windows_links()
+        sdk.configure_windows_checkout(self.root)
+        evidence = sdk.verify_windows_checkout(self.root)
+        self.assertEqual({entry["path"] for entry in evidence["trackedSymlinks"]}, set(links))
+        for entry in evidence["trackedSymlinks"]:
+            self.assertEqual(entry["gitBlob"], self.git("rev-parse", f"HEAD:{entry['path']}"))
+            self.assertEqual(entry["sha256"], sdk.digest(self.root / entry["path"]))
+
+        with tempfile.TemporaryDirectory(prefix="sdk-zip-roundtrip-") as temporary:
+            directory = Path(temporary)
+            archive = directory / "sdk.zip"
+            sdk.write_sdk_archive(self.root, archive)
+            with zipfile.ZipFile(archive) as package:
+                package.extractall(directory / "extracted")
+            extracted = directory / "extracted/flutter"
+            global_config = directory / "user.gitconfig"
+            global_config.write_text(
+                "[core]\nsymlinks = true\nautocrlf = true\neol = crlf\n", encoding="utf-8",
+            )
+            user_env = {**os.environ, "GIT_CONFIG_GLOBAL": str(global_config), "GIT_CONFIG_NOSYSTEM": "1"}
+            self.assertEqual(sdk.git("status", "--porcelain", root=extracted, env=user_env), "")
+            self.assertEqual(sdk.git("rev-parse", "HEAD", root=extracted), self.git("rev-parse", "HEAD"))
+            for name, target in links.items():
+                path = extracted / name
+                self.assertFalse(path.is_symlink())
+                self.assertEqual(path.read_bytes(), target.encode("utf-8"))
+                path.unlink()
+            source = extracted / "packages/flutter/lib/sample.dart"
+            source.unlink()
+            sdk.git("checkout", "HEAD", "--", *links, "packages/flutter/lib/sample.dart", root=extracted, env=user_env)
+            self.assertEqual(source.read_bytes(), self.source.read_bytes())
+            self.assertEqual(sdk.verify_windows_checkout(extracted), evidence)
+            self.assertEqual(sdk.git("status", "--porcelain", root=extracted, env=user_env), "")
+
+    def test_windows_link_representation_must_match_the_committed_blob(self):
+        self.add_tracked_windows_links()
+        sdk.configure_windows_checkout(self.root)
+        (self.root / "file-link").write_bytes(b"different-target")
+        with self.assertRaisesRegex(ValueError, "do not match its Git blob"):
+            sdk.verify_windows_checkout(self.root)
+
+    def test_windows_checkout_policy_must_be_local_to_the_archive(self):
+        sdk.configure_windows_checkout(self.root)
+        for key in sdk.WINDOWS_CHECKOUT_CONFIG:
+            with self.subTest(key=key):
+                self.git("config", "--local", "--unset", key)
+                with self.assertRaisesRegex(ValueError, "needs local"):
+                    sdk.verify_windows_checkout(self.root)
+                sdk.configure_windows_checkout(self.root)
+
+    def test_windows_archive_rejects_real_file_directory_and_dangling_links(self):
+        with tempfile.TemporaryDirectory(prefix="sdk-unexpected-links-") as temporary:
+            for target, is_directory in ((self.source, False), (self.source.parent, True), (self.root / "missing", False)):
+                with self.subTest(target=target):
+                    link = self.root / "unexpected-link"
+                    link.symlink_to(target, target_is_directory=is_directory)
+                    try:
+                        with self.assertRaisesRegex(ValueError, "Unexpected symlink"):
+                            sdk.write_sdk_archive(self.root, Path(temporary) / "sdk.zip")
+                    finally:
+                        link.unlink()
 
 
 if __name__ == "__main__":

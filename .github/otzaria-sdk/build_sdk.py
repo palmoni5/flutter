@@ -23,6 +23,11 @@ REQUIRED_TEST_FILES = {
     "test/widgets/rich_text_test.dart",
     "test/widgets/text_test.dart",
 }
+WINDOWS_CHECKOUT_CONFIG = {
+    "core.autocrlf": "false",
+    "core.eol": "lf",
+    "core.symlinks": "false",
+}
 
 
 def run(args, *, root=ROOT, env=None, capture=True):
@@ -207,9 +212,63 @@ def verify_archive_git_config(root):
         raise ValueError("Expected the credential-free palmoni5 Flutter origin")
 
 
+def configure_windows_checkout(root):
+    # The runner's global configuration does not travel with the SDK ZIP.
+    for key, value in WINDOWS_CHECKOUT_CONFIG.items():
+        git("config", "--local", key, value, root=root)
+
+
+def verify_windows_checkout(root):
+    config = dict(
+        line.split("=", 1)
+        for line in git("config", "--local", "--list", root=root).splitlines()
+        if "=" in line
+    )
+    for key, expected in WINDOWS_CHECKOUT_CONFIG.items():
+        if config.get(key) != expected:
+            raise ValueError(f"The portable Windows SDK needs local {key}={expected}")
+
+    links = []
+    tree = subprocess.check_output(["git", "ls-tree", "-r", "-z", "HEAD"], cwd=root)
+    for entry in tree.split(b"\0"):
+        if not entry:
+            continue
+        metadata, relative_bytes = entry.split(b"\t", 1)
+        mode, kind, blob = metadata.decode("ascii").split()
+        if mode != "120000":
+            continue
+        relative = relative_bytes.decode("utf-8")
+        path = root / relative
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"Tracked symlink must be a regular Windows Git file: {relative}")
+        path = checked_path(root, relative)
+        expected = subprocess.check_output(["git", "cat-file", "blob", blob], cwd=root)
+        if path.read_bytes() != expected:
+            raise ValueError(f"Tracked symlink bytes do not match its Git blob: {relative}")
+        links.append({"path": relative, "mode": mode, "gitBlob": blob, "sha256": digest(path)})
+    return {
+        "localGitConfiguration": WINDOWS_CHECKOUT_CONFIG.copy(),
+        "symlinkPolicy": "Windows Git core.symlinks=false: tracked mode 120000 entries are regular files containing their exact Git target bytes; targets are not dereferenced.",
+        "trackedSymlinks": links,
+    }
+
+
+def write_sdk_archive(root, archive):
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True) as package:
+        for path in sorted(root.rglob("*")):
+            relative = path.relative_to(root)
+            if ".dart_tool" in relative.parts or "__pycache__" in relative.parts:
+                continue
+            if path.is_symlink():
+                raise ValueError(f"Unexpected symlink in the Windows SDK: {relative}")
+            if path.is_file():
+                package.write(path, Path("flutter") / relative)
+
+
 def package_windows(root, output, arch, evidence):
     if os.name != "nt":
         raise ValueError("Windows SDK packages must be built on Windows")
+    configure_windows_checkout(root)
     evidence["sdkVersion"] = sdk_version(root, evidence)
     dart = root / "bin/cache/dart-sdk/bin/dart.exe"
     dart_version = subprocess.check_output([str(dart), "--version"], cwd=root, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
@@ -228,16 +287,11 @@ def package_windows(root, output, arch, evidence):
 
     # Checkout credentials must never become part of a portable SDK archive.
     verify_archive_git_config(root)
+    evidence["windowsCheckout"] = verify_windows_checkout(root)
+    require_pristine_source(root, output, "windows-package")
     evidence["nativeEngine"] = "official-3.50.1; custom Windows engine is a separate validated artifact"
     archive = output / f"flutter-otzaria-3.50.1-windows-{arch}.zip"
-    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True) as package:
-        for path in sorted(root.rglob("*")):
-            relative = path.relative_to(root)
-            if not path.is_file() or ".dart_tool" in relative.parts or "__pycache__" in relative.parts:
-                continue
-            if path.is_symlink():
-                raise ValueError(f"Unexpected symlink in the Windows SDK: {relative}")
-            package.write(path, Path("flutter") / relative)
+    write_sdk_archive(root, archive)
     evidence["archive"] = {"file": archive.name, "sha256": digest(archive), "bytes": archive.stat().st_size}
     (output / f"sdk-evidence-windows-{arch}.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     (output / f"{archive.name}.sha256").write_text(f"{evidence['archive']['sha256']}  {archive.name}\n", encoding="utf-8")
