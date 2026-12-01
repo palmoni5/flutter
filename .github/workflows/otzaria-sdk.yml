@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: otzaria-sdk-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   CI: 'true'

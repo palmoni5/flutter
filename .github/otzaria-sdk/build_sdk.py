@@ -140,6 +140,20 @@ def sdk_version(root, evidence):
     return version
 
 
+def require_pristine_source(root, output, phase):
+    changed = git("diff", "--name-only", "HEAD", root=root).splitlines()
+    if not changed:
+        return
+    (output / f"source-changes-{phase}.patch").write_text(
+        run(["git", "diff", "--no-ext-diff", "HEAD"], root=root), encoding="utf-8",
+    )
+    (output / f"source-changes-{phase}.json").write_text(
+        json.dumps({"phase": phase, "files": changed}, indent=2) + "\n", encoding="utf-8",
+    )
+    print(json.dumps({"phase": phase, "unexpectedTrackedChanges": changed}), flush=True)
+    raise ValueError(f"SDK source or locked dependencies changed during {phase}")
+
+
 def test_framework(root, output, evidence):
     manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
     suite = manifest["requiredFrameworkTests"]
@@ -150,12 +164,14 @@ def test_framework(root, output, evidence):
     if set(command[2:]) != REQUIRED_TEST_FILES | {"--concurrency=2", "--reporter=json"}:
         raise ValueError("The SDK gate must run all four affected framework files without test filters")
     evidence["sdkVersion"] = sdk_version(root, evidence)
+    require_pristine_source(root, output, "bootstrap")
     flutter(root, "pub", "get", "--enforce-lockfile")
+    require_pristine_source(root, output, "locked-pub-get")
     binary = root / "bin" / ("flutter.bat" if os.name == "nt" else "flutter")
     log = output / "framework-tests.jsonl"
     with log.open("w", encoding="utf-8") as stream:
         result = subprocess.run(
-            [str(binary), *command[1:]], cwd=directory,
+            [str(binary), *command[1:], "--no-pub"], cwd=directory,
             env={**os.environ, "CI": "true"}, text=True, encoding="utf-8",
             stdout=stream, stderr=subprocess.STDOUT,
         )
@@ -170,15 +186,14 @@ def test_framework(root, output, evidence):
     suites = {Path(event["suite"]["path"]).resolve() for event in events if event.get("type") == "suite"}
     missing = sorted(name for name in REQUIRED_TEST_FILES if (directory / name).resolve() not in suites)
     evidence["tests"] = {
-        "command": command, "exitCode": result.returncode,
+        "command": [*command, "--no-pub"], "exitCode": result.returncode,
         "testCompletions": sum(event.get("type") == "testDone" for event in events),
         "failures": failures, "done": completed, "missingSuites": missing,
     }
     (output / "framework-evidence.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     if result.returncode or not completed or not completed[-1].get("success") or failures or missing or not evidence["tests"]["testCompletions"]:
         raise RuntimeError("Framework tests did not complete successfully; see framework-tests.jsonl")
-    if git("diff", "--name-only", "HEAD", root=root):
-        raise ValueError("Framework validation changed tracked SDK source or the locked dependencies")
+    require_pristine_source(root, output, "framework-tests")
 
 
 def verify_archive_git_config(root):
