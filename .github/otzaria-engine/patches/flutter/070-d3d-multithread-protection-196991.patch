@@ -1,0 +1,120 @@
+diff --git a/engine/src/flutter/shell/platform/windows/egl/manager.cc b/engine/src/flutter/shell/platform/windows/egl/manager.cc
+--- a/engine/src/flutter/shell/platform/windows/egl/manager.cc
++++ b/engine/src/flutter/shell/platform/windows/egl/manager.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "flutter/shell/platform/windows/egl/manager.h"
+ 
++#include <d3d10.h>
++
+ #include <string_view>
+ #include <vector>
+ 
+@@ -89,6 +91,8 @@ Manager::Manager(GpuPreference gpu_preference,
+     return;
+   }
+ 
++  EnableMultithreadProtection();
++
+   is_valid_ = true;
+ }
+ 
+@@ -354,6 +358,44 @@ bool Manager::InitializeDevice() {
+   return true;
+ }
+ 
++void Manager::EnableMultithreadProtection() {
++  // The render context (raster thread) and the resource context (IO thread)
++  // share ANGLE's single D3D11 device, so both threads' work ends up on the
++  // device's immediate context, which is not thread safe.
++  //
++  // ANGLE is built with angle_force_context_check_every_call, which makes GL
++  // calls take ANGLE's global mutex. However, EGL calls like eglSwapBuffers and
++  // eglMakeCurrent now only take a per-display mutex, so they no longer
++  // exclude GL calls on other threads. For example, the raster thread's
++  // present can run at the same time as the IO thread's texture upload, which
++  // corrupts the driver's state and crashes.
++  //
++  // Turn on Direct3D's own locking so that each call on the immediate context
++  // is atomic. This prevents the driver crash, but it does not serialize
++  // ANGLE's own state that is shared between contexts.
++  //
++  // TODO(mattkae): Remove this once ANGLE's EGL calls exclude GL calls again.
++  // See: https://github.com/flutter/flutter/issues/196618
++  Microsoft::WRL::ComPtr<ID3D11Device> device;
++  if (!GetDevice(&device) || !device) {
++    FML_LOG(WARNING) << "Unable to get ANGLE's D3D11 device to enable "
++                        "multithread protection.";
++    return;
++  }
++
++  Microsoft::WRL::ComPtr<ID3D11DeviceContext> device_context;
++  device->GetImmediateContext(&device_context);
++
++  Microsoft::WRL::ComPtr<ID3D10Multithread> multithread;
++  if (!device_context || FAILED(device_context.As(&multithread))) {
++    FML_LOG(WARNING) << "ANGLE's D3D11 device does not support multithread "
++                        "protection.";
++    return;
++  }
++
++  multithread->SetMultithreadProtected(TRUE);
++}
++
+ void Manager::CleanUp() {
+   EGLBoolean result = EGL_FALSE;
+ 
+diff --git a/engine/src/flutter/shell/platform/windows/egl/manager.h b/engine/src/flutter/shell/platform/windows/egl/manager.h
+--- a/engine/src/flutter/shell/platform/windows/egl/manager.h
++++ b/engine/src/flutter/shell/platform/windows/egl/manager.h
+@@ -144,6 +144,13 @@ class Manager {
+   // Initialize the D3D11 device.
+   bool InitializeDevice();
+ 
++  // Enable Direct3D's multithread protection on ANGLE's D3D11 device so that
++  // the render and resource contexts' threads cannot use its immediate
++  // context at the same time.
++  //
++  // See: https://github.com/flutter/flutter/issues/196618
++  void EnableMultithreadProtection();
++
+   void CleanUp();
+ 
+   // Whether the manager was initialized successfully.
+diff --git a/engine/src/flutter/shell/platform/windows/egl/manager_unittests.cc b/engine/src/flutter/shell/platform/windows/egl/manager_unittests.cc
+--- a/engine/src/flutter/shell/platform/windows/egl/manager_unittests.cc
++++ b/engine/src/flutter/shell/platform/windows/egl/manager_unittests.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "flutter/shell/platform/windows/egl/manager.h"
+ 
++#include <d3d10.h>
++
+ #include "gtest/gtest.h"
+ 
+ namespace flutter {
+@@ -46,5 +48,24 @@ TEST(EGLManagerTest, FeatureLevel10CapLimitsToOpenGLES2) {
+   EXPECT_FALSE(CanCreateGLESContext(*capped, 3));
+ }
+ 
++// Regression test for https://github.com/flutter/flutter/issues/196618
++TEST(EGLManagerTest, EnablesMultithreadProtection) {
++  auto manager = egl::Manager::Create(egl::GpuPreference::NoPreference,
++                                      /*allow_inverted_surface=*/false);
++  ASSERT_NE(manager, nullptr);
++
++  Microsoft::WRL::ComPtr<ID3D11Device> device;
++  ASSERT_TRUE(manager->GetDevice(&device));
++  ASSERT_NE(device, nullptr);
++
++  Microsoft::WRL::ComPtr<ID3D11DeviceContext> device_context;
++  device->GetImmediateContext(&device_context);
++  ASSERT_NE(device_context, nullptr);
++
++  Microsoft::WRL::ComPtr<ID3D10Multithread> multithread;
++  ASSERT_TRUE(SUCCEEDED(device_context.As(&multithread)));
++  EXPECT_TRUE(multithread->GetMultithreadProtected());
++}
++
+ }  // namespace testing
+ }  // namespace flutter

@@ -1,0 +1,521 @@
+{
+  "schemaVersion": 1,
+  "buildMode": "baked-native-source",
+  "releaseIntent": "test-only",
+  "sourceBase": {
+    "status": "verified",
+    "requestedFlutterVersion": "3.50.1",
+    "flutterVersion": "3.50.1",
+    "frameworkRevision": "ae9b586f34a8443573f82ef57c3bf914a908cbf7",
+    "engineSourceRevision": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
+    "skiaRevision": "0e5d8d1be81b22f5529a41cf4810dd89b63527ba",
+    "flutterRepository": "https://github.com/flutter/flutter.git",
+    "skiaRepository": "https://github.com/google/skia.git"
+  },
+  "pathConvention": "Patch file paths are relative to .github/otzaria-engine; Flutter source paths are relative to the Flutter repository root; Skia source paths are relative to its checkout root.",
+  "sourcePolicy": "The build commit contains the patched native Flutter C++ sources. Replay the Flutter queue in an isolated index for verification only; do not apply it again to the build worktree. Apply the Skia queue after dependency sync at the pinned Skia checkout.",
+  "flutter": [
+    {
+      "file": "patches/flutter/010-a11y-reparent-195448.patch",
+      "pr": 195448,
+      "title": "Reparent nested accessibility subtrees and recover after rejected updates",
+      "headRevision": "68f8e34610b8803fea34f67aeca77db1d296c3a0",
+      "semanticRevisions": [
+        "888eb24657ab4db2a976a9f3f40d7597bff1e0f5",
+        "d0cd22e09909c37ef48cd7a9bb50c6c1e0d82324"
+      ],
+      "upstreamStatus": "open",
+      "draft": false,
+      "selection": "Native PR delta including the final debug assertion; upstream merge commits are not imported.",
+      "dependsOn": [],
+      "requiredTests": [
+        "AccessibilityBridgeTest.CanReparentNodeInsideReparentedSubtree",
+        "AccessibilityBridgeTest.CopiesSemanticsFlags",
+        "AccessibilityBridgeTest.AppliesUpdatesAfterRejectedUpdate"
+      ],
+      "order": 1,
+      "sha256": "f02db142bceb6c9307e428cf0095a1db615ebf0b2da28fd245565eab7198d560",
+      "paths": [
+        "engine/src/flutter/shell/platform/common/accessibility_bridge.cc",
+        "engine/src/flutter/shell/platform/common/accessibility_bridge.h",
+        "engine/src/flutter/shell/platform/common/accessibility_bridge_unittests.cc"
+      ],
+      "url": "https://github.com/flutter/flutter/pull/195448"
+    },
+    {
+      "file": "patches/flutter/020-a11y-visible-ranges-196185.patch",
+      "pr": 196185,
+      "title": "Cache accessibility text lengths and avoid repeated UTF-16 conversion",
+      "headRevision": "fb4f93d7e5aa49db373f962bf073953748219253",
+      "semanticRevisions": [
+        "46f2f6137485611c16a2a57c7945adf3bcdb3808",
+        "2af5f483c355e053d234f0cba2b612f1ea0b7411",
+        "fb4f93d7e5aa49db373f962bf073953748219253"
+      ],
+      "upstreamStatus": "open",
+      "draft": true,
+      "selection": "Complete three-commit native PR delta, including embedded-object behavior coherence.",
+      "dependsOn": [],
+      "requiredTests": [
+        "StringUtilsTest.UTF16LengthOfUTF8MatchesUTF8ToUTF16",
+        "AXPositionTest.LineBoundariesInLongMultilingualText",
+        "AXPositionTest.TextLengthCacheKeepsPositionsUnchanged",
+        "AXPlatformNodeTextProviderTest.ITextProviderGetVisibleRangesManyLines"
+      ],
+      "order": 2,
+      "sha256": "79da359f8254770f5998b869c52b772ad503ad78ec147e209a92e54d90821166",
+      "paths": [
+        "engine/src/flutter/third_party/accessibility/ax/ax_node_position.cc",
+        "engine/src/flutter/third_party/accessibility/ax/ax_node_position.h",
+        "engine/src/flutter/third_party/accessibility/ax/ax_node_position_unittest.cc",
+        "engine/src/flutter/third_party/accessibility/ax/ax_position.h",
+        "engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win.cc",
+        "engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win_unittest.cc",
+        "engine/src/flutter/third_party/accessibility/ax/platform/test_ax_node_wrapper.cc",
+        "engine/src/flutter/third_party/accessibility/base/string_utils.cc",
+        "engine/src/flutter/third_party/accessibility/base/string_utils.h",
+        "engine/src/flutter/third_party/accessibility/base/string_utils_unittest.cc"
+      ],
+      "url": "https://github.com/flutter/flutter/pull/196185"
+    },
+    {
+      "file": "patches/flutter/030-a11y-null-parent-190903.patch",
+      "pr": 190903,
+      "title": "Guard null accessibility parent during reparent checks",
+      "headRevision": "164f9b1b8a7c0b303dce83068f8831d54bbcd324",
+      "semanticRevisions": [
+        "164f9b1b8a7c0b303dce83068f8831d54bbcd324"
+      ],
+      "upstreamStatus": "open",
+      "draft": false,
+      "selection": "Narrow complementary null-parent guard with its regression test.",
+      "dependsOn": [],
+      "requiredTests": [
+        "AccessibilityBridgeTest.IgnoresNodeWithoutParentWhenCheckingReparenting"
+      ],
+      "order": 3,
+      "sha256": "0f6bb45c87a4cfada7fd3240d380deb87bb0c808f8787b421f1299f908f85195",
+      "paths": [
+        "engine/src/flutter/shell/platform/common/accessibility_bridge.cc",
+        "engine/src/flutter/shell/platform/common/accessibility_bridge_unittests.cc"
+      ],
+      "url": "https://github.com/flutter/flutter/pull/190903"
+    },
+    {
+      "file": "patches/flutter/040-keyboard-shift-193675.patch",
+      "pr": 193675,
+      "title": "Normalize injected Shift events while preserving OS redispatch",
+      "headRevision": "6333a7287ff83079be00941b3ecf9b22bf8e555d",
+      "mergeRevision": "6b06d150a9789b72040a63699e53d46143df7439",
+      "semanticRevisions": [
+        "36d980f7334d885396fb29caf2ad1b156a37e4e0",
+        "6333a7287ff83079be00941b3ecf9b22bf8e555d"
+      ],
+      "upstreamStatus": "merged",
+      "draft": false,
+      "selection": "Final merged PR delta, including unchanged redispatch LPARAM tests.",
+      "dependsOn": [],
+      "requiredTests": [
+        "KeyboardTest.ShiftRightWithExtendedBitIsReleasedByRegularKeyUp",
+        "KeyboardTest.ShiftWithZeroScanCodeIsReleasedByRegularKeyUp",
+        "KeyboardTest.ShiftWithExtendedBitIsRedispatchedUnchanged",
+        "KeyboardTest.ShiftWithZeroScanCodeIsRedispatchedUnchanged"
+      ],
+      "order": 4,
+      "sha256": "d93eabf3991539ac24215512a58c66393be7df20e4ba73e8453eebc2431c28d8",
+      "paths": [
+        "engine/src/flutter/shell/platform/windows/keyboard_manager.cc",
+        "engine/src/flutter/shell/platform/windows/keyboard_unittests.cc"
+      ],
+      "url": "https://github.com/flutter/flutter/pull/193675"
+    },
+    {
+      "file": "patches/flutter/050-keyboard-zero-scancode-197173.patch",
+      "pr": 197173,
+      "title": "Fill missing scan codes in injected Windows clipboard key events",
+      "headRevision": "9efee9ca096280ac7fabac98ff4c7b89173e2ba7",
+      "semanticRevisions": [
+        "9efee9ca096280ac7fabac98ff4c7b89173e2ba7"
+      ],
+      "upstreamStatus": "open",
+      "draft": true,
+      "selection": "Full native PR delta after the final Shift fix.",
+      "dependsOn": [
+        "patches/flutter/040-keyboard-shift-193675.patch"
+      ],
+      "requiredTests": [
+        "KeyboardTest.CtrlVWithZeroScanCodes",
+        "KeyboardTest.ZeroScanCodeResolvesToStandardPhysicalKey"
+      ],
+      "order": 5,
+      "sha256": "c02a9cf058f25bc538bd922b7d1ca5aebcd06ba5e80f4cd4918776dcd64b6f57",
+      "paths": [
+        "engine/src/flutter/shell/platform/windows/keyboard_manager.cc",
+        "engine/src/flutter/shell/platform/windows/keyboard_unittests.cc"
+      ],
+      "url": "https://github.com/flutter/flutter/pull/197173"
+    },
+    {
+      "file": "patches/flutter/060-keyboard-numpad.patch",
+      "pr": null,
+      "title": "Preserve keypad physical identity and native logical navigation keys",
+      "headRevision": null,
+      "semanticRevisions": [],
+      "upstreamStatus": "custom",
+      "draft": false,
+      "selection": "Exact existing Otzaria custom patch bytes, without modification.",
+      "dependsOn": [],
+      "provenance": {
+        "repository": "Otzaria/otzaria",
+        "revision": "9f63ecafc3a5a39aa54038d963f59b60e1ea5b69",
+        "path": ".github/otzaria-engine/patches/windows-numpad.patch",
+        "sha256": "544bd5c5799b8227636c3e4b53f36ff184f334003cf09b2552f8a54ff88b4a57"
+      },
+      "requiredTests": [
+        "KeyboardKeyEmbedderHandlerTest.NumpadNavigationUsesNativeVirtualKeys",
+        "KeyboardKeyEmbedderHandlerTest.NumpadDigitsWithNumLockOnAtStartup",
+        "KeyboardKeyEmbedderHandlerTest.NumpadNavigationKeepsIdentityAcrossNumLock",
+        "KeyboardKeyEmbedderHandlerTest.NumpadAndDedicatedArrowsStayDistinct",
+        "KeyboardKeyEmbedderHandlerTest.NumpadRecoversAfterMissedRelease",
+        "KeyboardKeyEmbedderHandlerTest.NumpadOperatorsKeepTheirLogicalKeys"
+      ],
+      "order": 6,
+      "sha256": "544bd5c5799b8227636c3e4b53f36ff184f334003cf09b2552f8a54ff88b4a57",
+      "paths": [
+        "engine/src/flutter/shell/platform/windows/keyboard_key_embedder_handler.cc",
+        "engine/src/flutter/shell/platform/windows/keyboard_key_embedder_handler_unittests.cc"
+      ],
+      "url": "https://github.com/Otzaria/otzaria/blob/9f63ecafc3a5a39aa54038d963f59b60e1ea5b69/.github/otzaria-engine/patches/windows-numpad.patch"
+    },
+    {
+      "file": "patches/flutter/070-d3d-multithread-protection-196991.patch",
+      "pr": 196991,
+      "title": "Enable D3D11 multithread protection for concurrent raster and IO work",
+      "headRevision": "dc83967bed2c9e4791d7cda76de73ba5001deae1",
+      "mergeRevision": "ec45c676296cb3c6b996577a91e3eaa4eaa3ea00",
+      "semanticRevisions": [
+        "dc83967bed2c9e4791d7cda76de73ba5001deae1"
+      ],
+      "upstreamStatus": "merged-stable-candidate",
+      "draft": false,
+      "selection": "Stable cherry-pick delta because the exact 3.50.1 engine base lacks this fix.",
+      "dependsOn": [],
+      "originalPullRequest": 196897,
+      "originalRevision": "6ace1aedf035979d42137b3c93093ecd31e3df5d",
+      "requiredTests": [
+        "EGLManagerTest.EnablesMultithreadProtection"
+      ],
+      "order": 7,
+      "sha256": "bd3f48e78e94f2e9a7019c22da5cfa05ee469d2087ff419ca2c5e40041fcf219",
+      "paths": [
+        "engine/src/flutter/shell/platform/windows/egl/manager.cc",
+        "engine/src/flutter/shell/platform/windows/egl/manager.h",
+        "engine/src/flutter/shell/platform/windows/egl/manager_unittests.cc"
+      ],
+      "url": "https://github.com/flutter/flutter/pull/196991"
+    }
+  ],
+  "skia": [
+    {
+      "order": 1,
+      "file": "patches/skia/010-skia-style.patch",
+      "sha256": "02b37d56b7ab6e82814f22d0b7653908f65f836077bfa22ccfe540c94c88debb",
+      "paths": [
+        "modules/skparagraph/src/ParagraphImpl.cpp",
+        "modules/skparagraph/src/OneLineShaper.cpp",
+        "modules/skparagraph/src/TextLine.cpp"
+      ],
+      "applyRoot": "engine/src/flutter/third_party/skia",
+      "provenance": {
+        "repository": "Otzaria/otzaria",
+        "revision": "9f63ecafc3a5a39aa54038d963f59b60e1ea5b69",
+        "path": ".github/otzaria-engine/patches/skia-style.patch",
+        "upstreamPartialBackports": [
+          "8a256a988834b3281b9b851ee160b57c68a56cfc",
+          "b7194156a09d690a329c7afe01a98b4223a9f6ed"
+        ]
+      }
+    }
+  ],
+  "files": {
+    "flutter": [
+      {
+        "path": "engine/src/flutter/shell/platform/common/accessibility_bridge.cc",
+        "baseGitBlob": "e4cda5b14add1633293df632d95ab525c20bdba3",
+        "baseSha256": "988e7ef2bc261aad3cf4e6cca3e55479328f2001e370ad380364c92f0d476f59",
+        "frameworkTagGitBlob": "e4cda5b14add1633293df632d95ab525c20bdba3",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "8d207cee98953699cb279d21e2fa925106a63624",
+        "patchedSha256": "425369edad7affcc7fb4619df26727dd9561413f8f48034906861311a4b4d6bc"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/common/accessibility_bridge.h",
+        "baseGitBlob": "334eb26aef7efc698fadde889a72312545e437e6",
+        "baseSha256": "3b4937fa3f76c4baa5ff706e92a641fe11bd842f587cd5b54c1aeb8cb7d9d399",
+        "frameworkTagGitBlob": "334eb26aef7efc698fadde889a72312545e437e6",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "b406a0ccf777e971468b434f9e1505b5efff2e31",
+        "patchedSha256": "8814dbd2c48c28d43ea37d958b1490e5344c9082b520c9448d0e02c40a7e75fa"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/common/accessibility_bridge_unittests.cc",
+        "baseGitBlob": "b47ddd3623d6e23b5468312f3c10c1310aa5fbbc",
+        "baseSha256": "e912b539ef6bb2975340b7d3781ca1e8ffbe2b9de25f5aac9799807c6a881400",
+        "frameworkTagGitBlob": "b47ddd3623d6e23b5468312f3c10c1310aa5fbbc",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "5ee32cbf8f74dc7f78cb8c0b6f4c4fab54ca5290",
+        "patchedSha256": "316fd966c8a6965a5071f4efc169d467f549b208b04254a110c30fedfe47868f"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/windows/egl/manager.cc",
+        "baseGitBlob": "2833b9a4fe623a0ba6201c56e57b5134373a7c3e",
+        "baseSha256": "559637bbee1634d1f1136b11b0d5ef4f8c3ed57be23b7dd6e671eac7211ac928",
+        "frameworkTagGitBlob": "2833b9a4fe623a0ba6201c56e57b5134373a7c3e",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "86907f5d9102d19e579ba0a5f2e9d03ae3477215",
+        "patchedSha256": "5e7610b81dccc407e8b5fcb9c96ca93405ceee8a9fdf0470f278ecb5d6958789"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/windows/egl/manager.h",
+        "baseGitBlob": "5e19609d6a1935c490aea9351e6f611bb992885f",
+        "baseSha256": "68d5dd06194d6711306d960bc7f930e83d2bcc3230a8b7c04b4e7a0c14ea2978",
+        "frameworkTagGitBlob": "5e19609d6a1935c490aea9351e6f611bb992885f",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "95bf174810333ca31fb2f8d2f670e4b41619d710",
+        "patchedSha256": "b8667fef7b0a617b2b531f4a00e90b1d07a1b50141e9888540eb468e3bd0ac4d"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/windows/egl/manager_unittests.cc",
+        "baseGitBlob": "5b57730d9ba005cc03b846c5fd64554babb5a386",
+        "baseSha256": "4b2d93114fa98133f981d45545197ef045f7f6424317fd53e80bc6454a5764c6",
+        "frameworkTagGitBlob": "5b57730d9ba005cc03b846c5fd64554babb5a386",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "0cfeebe444a9d6565ab9298fa53f82c59bde99cc",
+        "patchedSha256": "d16d45c2f9c4e6ce36b551d2c5d8227cba8e688f7fc2daf6cc9c2f464817f6e2"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/windows/keyboard_key_embedder_handler.cc",
+        "baseGitBlob": "9351f6e04d791d4c70dfbe60ecc0e1037270af2a",
+        "baseSha256": "9b06ca392f89576c41774602cf412b19e4674f95a75aa57ecc17bdf7e0453e1a",
+        "frameworkTagGitBlob": "9351f6e04d791d4c70dfbe60ecc0e1037270af2a",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "8d7d65d79d105fcf247eddd7e4623dfa17b88e15",
+        "patchedSha256": "57a9cdfc75b7f57d147048477821e577f932bf01fdd0875aa71b5d405f5df2e7"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/windows/keyboard_key_embedder_handler_unittests.cc",
+        "baseGitBlob": "146aff79c118a96d549e7a053222a304ca12e4a4",
+        "baseSha256": "02856efb124ebe78f6c31b86f154aea4e84f6d201f2f21d61cb72872d6ada668",
+        "frameworkTagGitBlob": "146aff79c118a96d549e7a053222a304ca12e4a4",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "2a3e3d1adb8d6386c84acacdfac5e5c0493ffed3",
+        "patchedSha256": "4e5e7654506a06ba88a2b69c89f20a4e398d9d2dd618dbc3c87152ca80780956"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/windows/keyboard_manager.cc",
+        "baseGitBlob": "20faa1e12421d85f34161c65db346184007a09e6",
+        "baseSha256": "9c01baea4fc086403a629f9d73d8883adc6d2df5fcc4088da5bfb9306eb3e29c",
+        "frameworkTagGitBlob": "20faa1e12421d85f34161c65db346184007a09e6",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "6a81b7cdc514adc7b4e0b20a1c1283fd0a4162c0",
+        "patchedSha256": "e35037477ef5ef7326d23cff6f1ae237dbc8bc23f49abe33d50cfba917bf85d8"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/windows/keyboard_unittests.cc",
+        "baseGitBlob": "aa2b9f28443bc1f4416aafbcfe4365978ac5f7ea",
+        "baseSha256": "a2abd0133617f23baed2821ba8c1421707cad5a8ee6c894cbc34cc6ec3211f81",
+        "frameworkTagGitBlob": "aa2b9f28443bc1f4416aafbcfe4365978ac5f7ea",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "a081a4be157b1fea6a108a8973336701ed842e9c",
+        "patchedSha256": "ae5c14d771b40e33c98b2dc9053ffa4b86309c534966d17ddd6c38db63f86659"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/ax/ax_node_position.cc",
+        "baseGitBlob": "733e5b093c3d7ef28669e667171163f37d82fd32",
+        "baseSha256": "24778552efb0986a3d930608f042b0ed8b62bfda7b9ad0d51f1b86a9bafa30b8",
+        "frameworkTagGitBlob": "733e5b093c3d7ef28669e667171163f37d82fd32",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "b9c23e5b629a95f720d972d4adc356af266c2d3c",
+        "patchedSha256": "2a8f1c67c1bf60bec7ab14273517209710029d83afef56480dcac35e6a1105e4"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/ax/ax_node_position.h",
+        "baseGitBlob": "5bb6ab6b7c85b7c0e245005a0049783e829a4a6d",
+        "baseSha256": "e91b7873551671aab1e7d93243e5b95ecece22bb18696e17fda642af3153e7ca",
+        "frameworkTagGitBlob": "5bb6ab6b7c85b7c0e245005a0049783e829a4a6d",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "fec4f681ef219ccda109485ed620058e3dff24fd",
+        "patchedSha256": "a3d861989833db43403253004a75e620082cf5c2e570dd916af48d59419fac49"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/ax/ax_node_position_unittest.cc",
+        "baseGitBlob": "f3efb840b7168bb0204cd56b14939a6f5aec1358",
+        "baseSha256": "ed319bd31cd93fd7ddf098556a6e92661384b900aff532f41deb4a4e9cbab080",
+        "frameworkTagGitBlob": "f3efb840b7168bb0204cd56b14939a6f5aec1358",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "7e81d7a3b93174afe5288db86364a10cc1357126",
+        "patchedSha256": "21ff3c73e95013b71ad7f563c3aa9e9abe25a0e9f8621d1172d05547fe0b247f"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/ax/ax_position.h",
+        "baseGitBlob": "c426b46047af4f6ab85fb7b1cc43717ab4723f2e",
+        "baseSha256": "701b1a69da2505bed650094f256e42431cc5c65eadf5df5ab0a8ad7ee609fd0e",
+        "frameworkTagGitBlob": "c426b46047af4f6ab85fb7b1cc43717ab4723f2e",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "d31ec2468b0f5f42aeac01b72806cf0e401b7a57",
+        "patchedSha256": "3dd44157027d75ad7104fb8383a2348ad7fa5c63f0da2ab4e5cc9fc3a92313a7"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win.cc",
+        "baseGitBlob": "7c373df99ee1a5c69302223a1eb676069f6c9225",
+        "baseSha256": "fe6be537835520030af46929e9123f7310e1357752626fa9f38e23c2e2734221",
+        "frameworkTagGitBlob": "7c373df99ee1a5c69302223a1eb676069f6c9225",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "0f9241cca408fd1f5eb4806060b01e63cd1979a4",
+        "patchedSha256": "7c64f970e3683364a9aa6d3bab80878f3a958fbc59cc0437b1366f0fd256daf7"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win_unittest.cc",
+        "baseGitBlob": "b3d1c98a15e041c12a2c036e47e60135ef0f79f6",
+        "baseSha256": "762d5a42ef7c230697f840554e1998b47625d5326f3eefe26980ef8994ba9ca3",
+        "frameworkTagGitBlob": "b3d1c98a15e041c12a2c036e47e60135ef0f79f6",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "283e3bc43083fa31160b51a9c894f2690257b14f",
+        "patchedSha256": "f38666fbef34a26b9733f688fb024cc22a60dd91c943d81c52efd95d36445a96"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/ax/platform/test_ax_node_wrapper.cc",
+        "baseGitBlob": "05a655194948ef9d60ca42a73de93c977b4cc530",
+        "baseSha256": "ac4fa8780ec507cdd58cb823e9e36dc3fb817f2b9ef5e7be2cf5dcdb64f25d9d",
+        "frameworkTagGitBlob": "05a655194948ef9d60ca42a73de93c977b4cc530",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "ceed96ee1ce83a149fb848490a3af861e9138c88",
+        "patchedSha256": "67c5826e414d17d15357ce4c70868b6f06cab9e407dd74fe8c19b24f5cbe9adb"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/base/string_utils.cc",
+        "baseGitBlob": "03c67ee0077468af69337a800ba16c429a00076d",
+        "baseSha256": "faf95ff2492b84465bc4b78d95525e65d0358c65953ef3159c691c4967c495ad",
+        "frameworkTagGitBlob": "03c67ee0077468af69337a800ba16c429a00076d",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "d8992390ca767e2864dab32461fe09864780a909",
+        "patchedSha256": "aecf89846774dc738f6aa979825c3bb5410594bf479efd7c9561e639eda30d05"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/base/string_utils.h",
+        "baseGitBlob": "ceddfbf2b0b15f177461673669474b1308f0f7d2",
+        "baseSha256": "5cb35ebb2b60fe3c84df5a421303499a275289ee35526dff3f769d5c4904bda1",
+        "frameworkTagGitBlob": "ceddfbf2b0b15f177461673669474b1308f0f7d2",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "fde2dce8373fc5aca9fb4a238b422c93b5de2d20",
+        "patchedSha256": "86d99ac8489ec1730048b789b09cbbe26a3f2ee7f0c0cd0187d34649433fe6fe"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/base/string_utils_unittest.cc",
+        "baseGitBlob": "8f5d0fc3f6bb25fba524e8e5d06d1b6f716d821b",
+        "baseSha256": "847113590bd43b559000c842933afe6ad4f128e6fc5ae254fde81da1559e449d",
+        "frameworkTagGitBlob": "8f5d0fc3f6bb25fba524e8e5d06d1b6f716d821b",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "b78f9c7030af110d83a8c59fd4b0c811f11e9274",
+        "patchedSha256": "9b76311537f3e6ce6994f7deddf1501a9d0dc415ff7c222dd0aa5d7d96053d1d"
+      }
+    ],
+    "skia": [
+      {
+        "path": "modules/skparagraph/src/ParagraphImpl.cpp",
+        "baseGitBlob": "c3a701b4782340c2b01edca73acb38a4c34978d6",
+        "baseSha256": "9c60b41fbcb2096e28ca2801037e63f5fb85b4a5eabbd21df71b3d795f66623d",
+        "patchedGitBlob": "a0b9899972c19f9087eebc8faba5cb506e3c26aa",
+        "patchedSha256": "8a2d0b050c9e438a291eb79492f635ffcaf6bd6230aedf263ec4e55baa2caa18"
+      },
+      {
+        "path": "modules/skparagraph/src/OneLineShaper.cpp",
+        "baseGitBlob": "1983479e8418a2eb44bd4502761480a969e27b29",
+        "baseSha256": "d1b09f735c499152eadb82ca2e4efd24b11d35da8c8df7b5d7b8051e0aac0f50",
+        "patchedGitBlob": "470ae663e6993d72b6d31b08d3181afd2f88b4b4",
+        "patchedSha256": "5569286f2a8abbf2ea06044fd952dc56e233317b4f1b9d1ae641c7e679836f51"
+      },
+      {
+        "path": "modules/skparagraph/src/TextLine.cpp",
+        "baseGitBlob": "63b740349d528c8029a3a4017c6a1bad48fa8873",
+        "baseSha256": "2bf608e84a7ce7c1a064277833f5a1c63a860e38c598dbb7da995c31b9b0c730",
+        "patchedGitBlob": "aa9bf3af799727a1f4724bebb5fe3462599b163e",
+        "patchedSha256": "3d2a4c408605df1f499b36de46793e50082f8c89b78202c8997b4bd9aa3d73e0"
+      }
+    ]
+  },
+  "validation": {
+    "composition": "passed",
+    "baseBlobIntegrity": "passed",
+    "sequentialPatchChecks": "passed",
+    "sequentialPatchApplication": "passed",
+    "whitespacePolicy": "error-all",
+    "requiredRegressionDeclarations": "passed",
+    "requiredRegressionDeclarationCount": 21,
+    "nativeCompilation": "not-run",
+    "nativeTests": "not-run",
+    "runtimeTests": "not-run",
+    "resultScope": "Exact source composition and hash validation only; no compilation, performance measurement, or Windows runtime success is implied."
+  },
+  "testTargets": [
+    {
+      "gn": "//flutter/shell/platform/common:common_cpp_unittests",
+      "binary": "common_cpp_unittests.exe",
+      "filter": "AccessibilityBridgeTest.*",
+      "requiredTests": [
+        "AccessibilityBridgeTest.CanReparentNodeInsideReparentedSubtree",
+        "AccessibilityBridgeTest.CopiesSemanticsFlags",
+        "AccessibilityBridgeTest.AppliesUpdatesAfterRejectedUpdate",
+        "AccessibilityBridgeTest.IgnoresNodeWithoutParentWhenCheckingReparenting"
+      ]
+    },
+    {
+      "gn": "//flutter/third_party/accessibility:accessibility_unittests",
+      "binary": "accessibility_unittests.exe",
+      "filter": "*",
+      "requiredTests": [
+        "StringUtilsTest.UTF16LengthOfUTF8MatchesUTF8ToUTF16",
+        "AXPositionTest.LineBoundariesInLongMultilingualText",
+        "AXPositionTest.TextLengthCacheKeepsPositionsUnchanged",
+        "AXPlatformNodeTextProviderTest.ITextProviderGetVisibleRangesManyLines"
+      ]
+    },
+    {
+      "gn": "//flutter/shell/platform/windows:flutter_windows_unittests",
+      "binary": "flutter_windows_unittests.exe",
+      "filter": "KeyboardTest.*:KeyboardKeyEmbedderHandlerTest.*:EGLManagerTest.*",
+      "requiredTests": [
+        "KeyboardTest.ShiftRightWithExtendedBitIsReleasedByRegularKeyUp",
+        "KeyboardTest.ShiftWithZeroScanCodeIsReleasedByRegularKeyUp",
+        "KeyboardTest.ShiftWithExtendedBitIsRedispatchedUnchanged",
+        "KeyboardTest.ShiftWithZeroScanCodeIsRedispatchedUnchanged",
+        "KeyboardTest.CtrlVWithZeroScanCodes",
+        "KeyboardTest.ZeroScanCodeResolvesToStandardPhysicalKey",
+        "KeyboardKeyEmbedderHandlerTest.NumpadNavigationUsesNativeVirtualKeys",
+        "KeyboardKeyEmbedderHandlerTest.NumpadDigitsWithNumLockOnAtStartup",
+        "KeyboardKeyEmbedderHandlerTest.NumpadNavigationKeepsIdentityAcrossNumLock",
+        "KeyboardKeyEmbedderHandlerTest.NumpadAndDedicatedArrowsStayDistinct",
+        "KeyboardKeyEmbedderHandlerTest.NumpadRecoversAfterMissedRelease",
+        "KeyboardKeyEmbedderHandlerTest.NumpadOperatorsKeepTheirLogicalKeys",
+        "EGLManagerTest.EnablesMultithreadProtection"
+      ]
+    }
+  ],
+  "historicalBaselineFailures": {
+    "source": "https://github.com/flutter/flutter/pull/196185",
+    "status": "Author-reported failures on the old base both with and without that patch; not accepted or suppressed for this new base.",
+    "tests": [
+      "AXPlatformNodeTextProviderTest.ITextProviderRangeFromChildMultipleChildren",
+      "KeyboardTest.DeadKeyTwiceThenLetter"
+    ],
+    "policy": "Any failure must be reported and reproduced on the exact unmodified engine base before being attributed to the baseline. No skip or exclusion is authorized by this record."
+  },
+  "runtimeChecksOutstanding": [
+    "Real Windows clipboard history Win+V paste, including Hebrew and English input and normal Ctrl+V.",
+    "Left/right Shift press and release, injected zero or extended scan codes, focus changes, and OS redispatch.",
+    "Keypad navigation and digits with NumLock on/off, Shift, dedicated arrows, and missed key releases.",
+    "UIA visible ranges and selection across long multilingual text and native accessibility subtree reparenting.",
+    "Concurrent image decode/upload and animated presentation plus Otzaria PDF and native multi-view stress on representative Windows GPUs.",
+    "Skia RTL style-span correctness and long styled-paragraph layout behavior."
+  ]
+}

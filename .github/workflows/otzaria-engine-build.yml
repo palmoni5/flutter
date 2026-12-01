@@ -1,0 +1,110 @@
+name: Otzaria complete Windows engine
+
+on:
+  push:
+    branches: ['otzaria-engine/**']
+    paths:
+      - '.github/workflows/otzaria-engine-build.yml'
+      - '.github/otzaria-engine/**'
+      - 'engine/**'
+      - 'DEPS'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: otzaria-engine-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  configuration:
+    if: github.repository == 'palmoni5/flutter' && startsWith(github.ref, 'refs/heads/otzaria-engine/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/otzaria-engine
+      - name: Check the verified target and exact patch queue
+        run: python3 .github/otzaria-engine/build_config.py validate
+      - name: Check source, test-result and artifact verification logic
+        run: python3 -m unittest discover -s .github/otzaria-engine/tests -v
+
+  windows-engine:
+    needs: configuration
+    name: Build complete engine (${{ matrix.arch }})
+    runs-on: windows-2022
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    env:
+      DEPOT_TOOLS_WIN_TOOLCHAIN: '0'
+      DEPOT_TOOLS_UPDATE: '0'
+      GYP_MSVS_VERSION: '2022'
+      OTZARIA_ARCH: ${{ matrix.arch }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/otzaria-engine
+      - name: Verify source composition and prepare pinned dependencies
+        run: .github/otzaria-engine/prepare.ps1
+      - name: Build complete engine, compare exports and run native tests
+        run: .github/otzaria-engine/build.ps1
+      - name: Upload binaries, symbols and build evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: otzaria-complete-windows-${{ matrix.arch }}
+          path: engine-artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+  windows-runtime:
+    needs: windows-engine
+    name: Native release runtime (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2022
+          - arch: arm64
+            runner: windows-11-arm
+    env:
+      OTZARIA_ARCH: ${{ matrix.arch }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/otzaria-engine
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: otzaria-complete-windows-${{ matrix.arch }}
+          path: engine-artifacts/
+      - name: Verify archive, provenance and build evidence
+        run: python .github/otzaria-engine/build_config.py verify-artifact engine-artifacts $env:OTZARIA_ARCH
+      - name: Run the same official SDK snapshot with stock and complete engines
+        run: .github/otzaria-engine/probes/run.ps1
+      - name: Upload native runtime evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: otzaria-complete-runtime-${{ matrix.arch }}
+          path: paragraph-validation/
+          if-no-files-found: error
+          retention-days: 30
