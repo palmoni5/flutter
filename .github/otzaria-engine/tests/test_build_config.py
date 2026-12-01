@@ -261,6 +261,94 @@ class ArchiveEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "workflowCommit"):
             self.check()
 
+    def make_x64(self, *, failed_test=None, omit_suite=None, provenance_status="passed; see native-test-results.json"):
+        previous_name = self.archive.name
+        self.archive = self.archive.rename(self.release / "flutter_windows-windows-x64-release.zip")
+        sums = self.release / "SHA256SUMS.txt"
+        sums.write_text(sums.read_text().replace(previous_name, self.archive.name))
+        self.provenance.update(architecture="x64", nativeUnitTests=provenance_status)
+        write_json(self.release / "provenance.json", self.provenance)
+        for spec in self.manifest["testTargets"]:
+            suite = Path(spec["binary"]).stem
+            if suite == omit_suite:
+                continue
+            tests = list(spec["requiredTests"])
+            failures = []
+            if failed_test and suite == "accessibility_unittests":
+                tests.append(failed_test)
+                failures.append(failed_test)
+            (self.root / f"{suite}.xml").write_text(xml_report(tests, failures=failures))
+        if not failed_test and not omit_suite:
+            write_json(self.root / "native-test-results.json", config.check_tests(self.root, self.manifest))
+
+    def test_integrity_does_not_change_the_regular_native_failure_gate(self):
+        failure = "AXPlatformNodeTextProviderTest.ITextProviderRangeFromChildMultipleChildren"
+        self.make_x64(failed_test=failure)
+        self.assertTrue(config.check_artifact_integrity(self.root, "x64", self.target, self.manifest, self.sha)["integrityVerified"])
+        with self.assertRaisesRegex(ValueError, "Native tests failed"):
+            config.check_artifact(self.root, "x64", self.target, self.manifest, self.sha)
+        native = config.describe_native_tests(self.root, self.manifest)
+        self.assertFalse(native["allRequiredSuitesPassed"])
+        self.assertEqual([test["test"] for test in native["failedTests"]], [failure])
+
+    def test_integrity_does_not_change_the_regular_missing_suite_gate(self):
+        self.make_x64(omit_suite="flutter_windows_unittests")
+        self.assertTrue(config.check_artifact_integrity(self.root, "x64", self.target, self.manifest, self.sha)["integrityVerified"])
+        with self.assertRaises(FileNotFoundError):
+            config.check_artifact(self.root, "x64", self.target, self.manifest, self.sha)
+        native = config.describe_native_tests(self.root, self.manifest)
+        self.assertEqual(native["missingSuites"], ["flutter_windows_unittests"])
+        self.assertTrue(native["missingRequiredTests"])
+
+    def test_regular_gate_still_rejects_pending_provenance(self):
+        self.make_x64(provenance_status="pending")
+        with self.assertRaisesRegex(ValueError, "Native tests are not complete"):
+            config.check_artifact(self.root, "x64", self.target, self.manifest, self.sha)
+
+    def test_regular_gate_still_accepts_complete_successful_native_evidence(self):
+        self.make_x64()
+        self.assertTrue(config.check_artifact(self.root, "x64", self.target, self.manifest, self.sha)["verified"])
+
+    def test_diagnostic_replays_real_git_source_and_records_failure_without_approval(self):
+        source = SourceCompositionTests(methodName="test_baked_native_queue_is_verified_without_mutating_worktree")
+        source.setUp()
+        self.addCleanup(source.doCleanups)
+        source.target.update(engineRevision=self.target["engineRevision"], engineContentHash=self.target["engineContentHash"])
+        source.manifest["testTargets"] = self.manifest["testTargets"]
+        self.target = source.target
+        self.manifest = source.manifest
+        self.sha = source.run_git("rev-parse", "HEAD")
+        composition = source.check()
+        write_json(self.root / "source-composition.json", composition)
+        self.provenance.update(
+            sourceCommit=self.sha, workflowCommit=self.sha,
+            officialFrameworkRevision=self.target["frameworkRevision"],
+            officialEngineSourceRevision=self.target["engineSourceRevision"],
+            engineArtifactRevision=self.target["engineArtifactRevision"],
+            patchSha256=config.patch_hashes(self.manifest),
+            workflowRun="https://github.com/palmoni5/flutter/actions/runs/123",
+            releaseIntent="test-only",
+        )
+        failure = "AXPlatformNodeTextProviderTest.ITextProviderRangeFromChildMultipleChildren"
+        self.make_x64(failed_test=failure, omit_suite="flutter_windows_unittests", provenance_status="pending")
+        report = config.diagnose_artifact(self.root, "x64", self.target, self.manifest, self.sha, source.source, 123, source.infra)
+        self.assertTrue(report["integrityVerified"])
+        self.assertTrue(report["diagnosticOnly"])
+        self.assertIs(report["releaseApproval"], False)
+        self.assertEqual(report["sourceCommit"], self.sha)
+        self.assertEqual(report["nativeTests"]["failedTests"][0]["test"], failure)
+        self.assertIn("flutter_windows_unittests", report["nativeTests"]["missingSuites"])
+        with self.assertRaisesRegex(ValueError, "Native tests are not complete"):
+            config.check_artifact(self.root, "x64", self.target, self.manifest, self.sha)
+        with self.assertRaisesRegex(ValueError, "full original engine build SHA"):
+            config.diagnose_artifact(self.root, "x64", self.target, self.manifest, self.sha[:12], source.source, 123, source.infra)
+        with self.assertRaisesRegex(ValueError, "requested original test build run"):
+            config.diagnose_artifact(self.root, "x64", self.target, self.manifest, self.sha, source.source, 124, source.infra)
+        composition["expectedNativeTree"] = "f" * 40
+        write_json(self.root / "source-composition.json", composition)
+        with self.assertRaisesRegex(ValueError, "independently replayed source"):
+            config.diagnose_artifact(self.root, "x64", self.target, self.manifest, self.sha, source.source, 123, source.infra)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,151 @@
+name: Otzaria diagnostic Windows runtime
+
+on:
+  push:
+    branches: ['otzaria-engine-diagnostics/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: otzaria-engine-diagnostics-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: 'true'
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  OTZARIA_ENGINE_BUILD_SHA: eebeb072a742554c4ebce4ae09158455578afa7b
+  OTZARIA_ENGINE_BUILD_RUN_ID: '46742979921'
+
+jobs:
+  configuration:
+    if: github.repository == 'palmoni5/flutter' && startsWith(github.ref, 'refs/heads/otzaria-engine-diagnostics/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/otzaria-engine
+      - name: Verify the original patch queue and unchanged native gate
+        run: |
+          python3 .github/otzaria-engine/build_config.py validate
+          python3 -m unittest discover -s .github/otzaria-engine/tests -v
+
+  diagnostic-runtime:
+    needs: configuration
+    name: Diagnostic runtime (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2022
+            artifactId: '15544901163'
+            artifactSha256: 50450d16a6559360f5433bb77e33ced4231b6a89cbe518c2ebb3392ac8609fa8
+          - arch: arm64
+            runner: windows-11-arm
+            artifactId: '15544239216'
+            artifactSha256: 48835269b22bbd70c656dd0a73942df09058ab3def23fb0b04e595d5e11c4f6d
+    env:
+      OTZARIA_ARCH: ${{ matrix.arch }}
+      FLUTTER_HOST_ARCH: ${{ matrix.arch }}
+      OTZARIA_DIAGNOSTIC_REPORT: ${{ github.workspace }}/paragraph-validation/diagnostic-artifact.json
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Preserve checked-out source bytes
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          git config --global core.symlinks false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/otzaria-engine
+      - name: Check out the original engine build source for independent replay
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: palmoni5/flutter
+          ref: eebeb072a742554c4ebce4ae09158455578afa7b
+          path: engine-source
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Fetch the two exact official source revisions
+        shell: bash
+        run: git -C engine-source fetch --no-tags --depth=1 https://github.com/flutter/flutter.git 4d35714800b9266b6693a58e1225ecd7e9e45ed7 ae9b586f34a8443573f82ef57c3bf914a908cbf7
+      - name: Download the exact original engine ZIP and enforce its SHA256 before extraction
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_ARTIFACT_ID: ${{ matrix.artifactId }}
+          EXPECTED_ARTIFACT_SHA256: ${{ matrix.artifactSha256 }}
+        run: |
+          python .github/otzaria-engine/download_artifact.py --artifact-id $env:EXPECTED_ARTIFACT_ID --artifact-name "otzaria-complete-windows-$env:OTZARIA_ARCH" --run-id $env:OTZARIA_ENGINE_BUILD_RUN_ID --source-sha $env:OTZARIA_ENGINE_BUILD_SHA --sha256 $env:EXPECTED_ARTIFACT_SHA256 --output engine-artifacts --evidence paragraph-validation/download-identity.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify integrity and record unresolved native tests without release approval
+        run: |
+          python .github/otzaria-engine/build_config.py diagnostic engine-artifacts $env:OTZARIA_ARCH --build-sha $env:OTZARIA_ENGINE_BUILD_SHA --build-run-id $env:OTZARIA_ENGINE_BUILD_RUN_ID --source engine-source --output $env:OTZARIA_DIAGNOSTIC_REPORT
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($name in 'common_cpp_unittests.xml', 'accessibility_unittests.xml', 'flutter_windows_unittests.xml', 'native-test-results.json', 'source-composition.json', 'baseline-exports.txt', 'complete-exports.txt') {
+            $path = Join-Path engine-artifacts $name
+            if (Test-Path $path) { Copy-Item $path paragraph-validation/ }
+          }
+          Copy-Item engine-artifacts/complete/provenance.json paragraph-validation/engine-provenance.json
+      - name: Run diagnostic stock and custom runtime probes on the same official AOT snapshot
+        run: .github/otzaria-engine/probes/run.ps1
+      - name: Upload diagnostic evidence and the manual keyboard probe
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-engine-diagnostic-runtime-${{ matrix.arch }}
+          path: paragraph-validation/
+          if-no-files-found: warn
+          retention-days: 30
+
+  sdk-evidence:
+    needs: configuration
+    name: Read completed SDK evidence (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            artifactId: '15543954776'
+            artifactSha256: 0f1a216a5ef1ef6a28a468287411dd34b31208bbbf3ac97c555570e9d7320dae
+          - arch: arm64
+            artifactId: '15543964829'
+            artifactSha256: 28dd81e64f824fd2a8f037adc80b36fe3474493c606b7f6433e8a644530271c9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/otzaria-engine
+      - name: Download and verify the completed SDK archive without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_ARTIFACT_ID: ${{ matrix.artifactId }}
+          EXPECTED_ARTIFACT_SHA256: ${{ matrix.artifactSha256 }}
+          SDK_ARCH: ${{ matrix.arch }}
+        run: |
+          python3 .github/otzaria-engine/download_artifact.py --artifact-id "$EXPECTED_ARTIFACT_ID" --artifact-name "otzaria-sdk-windows-$SDK_ARCH" --run-id 46756710289 --source-sha 2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626 --sha256 "$EXPECTED_ARTIFACT_SHA256" --output sdk-artifact --evidence sdk-small-evidence/download-identity.json
+      - name: Verify archive provenance and retain only small evidence files
+        env:
+          SDK_ARCH: ${{ matrix.arch }}
+        run: |
+          python3 .github/otzaria-engine/extract_sdk_evidence.py --artifact-dir sdk-artifact --arch "$SDK_ARCH" --expected-source 2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626 --output sdk-small-evidence
+      - name: Upload the small SDK evidence without copying the SDK archive
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-completed-sdk-evidence-${{ matrix.arch }}
+          path: sdk-small-evidence/
+          if-no-files-found: warn
+          retention-days: 30

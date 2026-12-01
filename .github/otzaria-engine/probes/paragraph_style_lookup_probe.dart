@@ -6,8 +6,13 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'keyboard_probe.dart';
+import 'image_upload_probe.dart';
 
 void main(List<String> args) {
+  if (args.length == 2 && args.first == '--image-stress') {
+    runImageUploadProbe(args[1]);
+    return;
+  }
   if (args.isEmpty || args.single == '--interactive') {
     runKeyboardProbe();
     return;
