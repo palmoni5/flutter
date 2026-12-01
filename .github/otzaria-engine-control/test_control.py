@@ -86,7 +86,7 @@ class MeasurementGuards(unittest.TestCase):
 
         report = {"suites": [], "measurementComplete": False}
         control.collect_suites(self.root, out, report, runner=runner)
-        self.assertEqual(json.loads((out / "measurement.json").read_text())["suites"], report["suites"])
+        self.assertEqual(json.loads((out / "measurement.json").read_text(encoding="utf-8"))["suites"], report["suites"])
         return report["suites"], calls
 
     def test_second_binary_runs_after_first_assertion_failure(self):
@@ -283,7 +283,10 @@ class ExactSourceGuards(unittest.TestCase):
     def test_custom_transition_rejects_a_dirty_source_before_fetching(self):
         output = self.prepare_custom_commit()
         deps = self.source / "DEPS"
-        deps.write_text(deps.read_text() + "\nmodified\n", encoding="utf-8")
+        # Reproduce Windows' cp1252 default without depending on the test host.
+        # The fixture contains UTF-8 U+2010 and Hebrew, just like upstream DEPS.
+        with mock.patch("pathlib.io.text_encoding", side_effect=lambda encoding, *args: encoding or "cp1252"):
+            deps.write_text(deps.read_text(encoding="utf-8") + "\nmodified\n", encoding="utf-8")
         runner = mock.Mock()
         with self.assertRaisesRegex(ValueError, "baseline checkout"):
             control.checkout_custom_source(self.source, self.target, output, runner=runner)
