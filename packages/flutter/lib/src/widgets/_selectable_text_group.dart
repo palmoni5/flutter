@@ -108,6 +108,30 @@ class _SelectableTextContainerDelegate extends StaticSelectionContainerDelegate 
   Size get containerSize => paragraph.size;
 
   @override
+  SelectedContent? getSelectedContent() {
+    final fragments = <({int offset, String text})>[];
+    for (final Selectable selectable in selectables) {
+      final SelectedContent? content = selectable.getSelectedContent();
+      if (content == null) {
+        continue;
+      }
+      // A selectable inside a WidgetSpan has offsets in its own text. Keep
+      // the existing container behavior when those offsets cannot be compared.
+      if (!paragraph.selectableBelongsToParagraph(selectable)) {
+        return super.getSelectedContent();
+      }
+      final SelectedContentRange range = selectable.getSelection()!;
+      fragments.add((offset: min(range.startOffset, range.endOffset), text: content.plainText));
+    }
+    if (fragments.isEmpty) {
+      return null;
+    }
+    // Screen order is not text order for RTL or mixed-direction paragraphs.
+    fragments.sort((a, b) => a.offset.compareTo(b.offset));
+    return SelectedContent(plainText: fragments.map((fragment) => fragment.text).join());
+  }
+
+  @override
   SelectionResult handleSelectParagraph(SelectParagraphSelectionEvent event) {
     final SelectionResult result = _handleSelectParagraph(event);
     super.didReceiveSelectionBoundaryEvents();
@@ -122,6 +146,27 @@ class _SelectableTextContainerDelegate extends StaticSelectionContainerDelegate 
       currentSelectionStartIndex = 0;
       currentSelectionEndIndex = selectables.length - 1;
       return SelectionResult.next;
+    }
+
+    // Non-selectable placeholders split the paragraph into fragments. Each
+    // fragment can resolve the paragraph boundary from the complete text, even
+    // when their screen order differs from their logical order.
+    if (selectables.isNotEmpty &&
+        selectables.every(paragraph.selectableBelongsToParagraph) &&
+        paragraph.paintBounds.contains(paragraph.globalToLocal(event.globalPosition))) {
+      handleClearSelection(const ClearSelectionEvent());
+      final selected = <int>[];
+      for (var index = 0; index < selectables.length; index += 1) {
+        dispatchSelectionEventToChild(selectables[index], event);
+        if (selectables[index].value.status == SelectionStatus.uncollapsed) {
+          selected.add(index);
+        }
+      }
+      if (selected.isNotEmpty) {
+        currentSelectionStartIndex = selected.first;
+        currentSelectionEndIndex = selected.last;
+        return SelectionResult.end;
+      }
     }
 
     // First pass, if the position is on a placeholder then dispatch the selection

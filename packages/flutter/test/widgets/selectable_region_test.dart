@@ -4221,12 +4221,14 @@ void main() {
         WidgetTester tester,
         List<InlineSpan> children, {
         double? width,
+        TextDirection textDirection = TextDirection.ltr,
       }) async {
         selectedContent = null;
         Widget richText = Builder(
           builder: (BuildContext context) {
             return RichText(
               key: richTextKey,
+              textDirection: textDirection,
               selectionRegistrar: SelectionContainer.maybeOf(context),
               selectionColor: const Color(0x660000FF),
               text: TextSpan(style: DefaultTextStyle.of(context).style, children: children),
@@ -4300,6 +4302,100 @@ void main() {
         WidgetSpan(child: Text('inline')),
         TextSpan(text: ' baz'),
       ];
+
+      for (final (String label, TextDirection direction, List<String> parts, List<String> words)
+          in <(String, TextDirection, List<String>, List<String>)>[
+            (
+              'RTL',
+              TextDirection.rtl,
+              <String>['אלף בית ', ' גימל דלת ', ' הא וו'],
+              <String>['בית', 'דלת', 'וו'],
+            ),
+            (
+              'LTR',
+              TextDirection.ltr,
+              <String>['one two ', ' three four ', ' five six'],
+              <String>['two', 'four', 'six'],
+            ),
+            (
+              'RTL bidi',
+              TextDirection.rtl,
+              <String>['Hello שלום ', ' middle אמצע ', ' סוף end'],
+              <String>['Hello', 'middle', 'end'],
+            ),
+            (
+              'LTR bidi',
+              TextDirection.ltr,
+              <String>['שלום Hello ', ' אמצע middle ', ' end סוף'],
+              <String>['Hello', 'middle', 'end'],
+            ),
+          ]) {
+        for (final double width in <double>[140, 600]) {
+          for (final String word in words) {
+            testWidgets(
+              'non-text placeholders keep logical paragraph order: $label, $width, $word',
+              (WidgetTester tester) async {
+                final RenderParagraph paragraph = await pumpRichText(
+                  tester,
+                  <InlineSpan>[
+                    TextSpan(text: parts[0]),
+                    const WidgetSpan(child: SizedBox(width: 20, height: 10)),
+                    TextSpan(text: parts[1]),
+                    const WidgetSpan(child: SizedBox(width: 20, height: 10)),
+                    TextSpan(text: parts[2]),
+                  ],
+                  width: width,
+                  textDirection: direction,
+                );
+                final int offset = paragraph.text.toPlainText().indexOf(word);
+                final TextBox box = paragraph
+                    .getBoxesForSelection(
+                      TextSelection(baseOffset: offset, extentOffset: offset + word.length),
+                    )
+                    .first;
+                await tripleClickAndRelease(tester, paragraph.localToGlobal(box.toRect().center));
+                expect(selectedContent?.plainText, parts.join());
+                expectNeighborsNotSelected(tester);
+              },
+            );
+          }
+        }
+      }
+
+      testWidgets('non-text placeholders preserve hard breaks and selection changes in RTL', (
+        WidgetTester tester,
+      ) async {
+        final RenderParagraph paragraph = await pumpRichText(
+          tester,
+          const <InlineSpan>[
+            TextSpan(text: 'אלף בית '),
+            WidgetSpan(child: SizedBox(width: 20, height: 10)),
+            TextSpan(text: ' גימל\nדלת '),
+            WidgetSpan(child: SizedBox(width: 20, height: 10)),
+            TextSpan(text: ' הא וו'),
+          ],
+          width: 160,
+          textDirection: TextDirection.rtl,
+        );
+        for (final (String word, String expected) in <(String, String)>[
+          ('בית', 'אלף בית  גימל\n'),
+          ('דלת', 'דלת  הא וו'),
+          ('בית', 'אלף בית  גימל\n'),
+        ]) {
+          final int offset = paragraph.text.toPlainText().indexOf(word);
+          final TextBox box = paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: offset, extentOffset: offset + word.length),
+              )
+              .first;
+          await tripleClickAndRelease(tester, paragraph.localToGlobal(box.toRect().center));
+          expect(selectedContent?.plainText, expected);
+          expectNeighborsNotSelected(tester);
+          tester.state<SelectableRegionState>(find.byType(SelectableRegion)).clearSelection();
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(selectedContent, isNull);
+        }
+      });
 
       // The second paragraph of issueSpans spans offsets 6 to 33.
       void expectSecondIssueParagraphSelected(WidgetTester tester, RenderParagraph paragraph) {
