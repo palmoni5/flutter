@@ -1,0 +1,51 @@
+name: Otzaria unpatched engine baseline
+
+on:
+  push:
+    branches: ['otzaria-engine-control/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: otzaria-engine-control-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: Measure official x64 baseline (no release gate)
+    if: github.repository == 'palmoni5/flutter'
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      CI: 'true'
+      DEPOT_TOOLS_WIN_TOOLCHAIN: '0'
+      DEPOT_TOOLS_UPDATE: '0'
+      GYP_MSVS_VERSION: '2022'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test baseline identity and measurement guards
+        shell: pwsh
+        run: |
+          python -m unittest discover -s .github/otzaria-engine-control -p 'test_control.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prepare exact official source without native or Skia patches
+        shell: pwsh
+        run: ./.github/otzaria-engine-control/prepare.ps1
+      - name: Measure both baseline suites and retain assertion failures
+        shell: pwsh
+        run: |
+          python .github/otzaria-engine-control/control.py measure --source "$env:OTZARIA_CONTROL_SOURCE" --out "$env:GITHUB_WORKSPACE/engine-control-artifacts"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload source proof, logs and baseline failure details
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-unpatched-native-baseline-x64
+          path: engine-control-artifacts/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
