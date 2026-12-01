@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 
@@ -144,7 +145,7 @@ class SourceCompositionTests(unittest.TestCase):
         self.commit()
 
     def run_git(self, *args):
-        return subprocess.check_output(["git", "-C", str(self.source), *args], stderr=subprocess.PIPE, text=True).strip()
+        return subprocess.check_output(["git", "-C", str(self.source), *args], stderr=subprocess.PIPE, text=True, encoding="utf-8").strip()
 
     def commit(self):
         self.run_git("add", ".")
@@ -158,6 +159,13 @@ class SourceCompositionTests(unittest.TestCase):
         self.assertTrue(self.check()["sourceMatchesReviewedQueue"])
         self.assertEqual(self.run_git("status", "--porcelain"), before)
         self.assertEqual((self.source / "engine/src/example.cc").read_text(), "new\n")
+
+    def test_git_decodes_utf8_sources_under_windows_cp1252_default(self):
+        content = "Engine-pre\u2010submits and Hebrew \u05d0\n"
+        (self.source / "utf8-source.txt").write_text(content, encoding="utf-8")
+        self.commit()
+        with mock.patch("subprocess._text_encoding", return_value="cp1252"):
+            self.assertEqual(config.git(self.source, "show", "HEAD:utf8-source.txt"), content.strip())
 
     def test_unreviewed_code_change_is_rejected(self):
         (self.source / "unrelated.cc").write_text("not reviewed\n")

@@ -35,7 +35,7 @@ def json_read(path):
 
 
 def git(source, *args, env=None):
-    return subprocess.check_output(["git", "-C", str(source), *args], env=env, text=True).strip()
+    return subprocess.check_output(["git", "-C", str(source), *args], env=env, text=True, encoding="utf-8").strip()
 
 
 def load_config(root=ROOT):
