@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "purpose": "unpatched-native-baseline-measurement",
+  "repository": "palmoni5/flutter",
+  "sourceRepository": "https://github.com/flutter/flutter.git",
+  "flutterVersion": "3.50.1",
+  "frameworkRevision": "ae9b586f34a8443573f82ef57c3bf914a908cbf7",
+  "engineSourceRevision": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
+  "engineRevision": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
+  "engineArtifactRevision": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
+  "engineContentHash": "51379e6df48ea8ee7205623b90fe66491cad8df3",
+  "dartRevision": "fa8c1270c374c1346931583a17c3b7f278d3822d",
+  "skiaRevision": "0e5d8d1be81b22f5529a41cf4810dd89b63527ba",
+  "depotToolsRevision": "35958655b1e171aec866a7615d22a99a737091d1",
+  "visualCppVersionPrefix": "14.44.",
+  "windowsSdkVersion": "10.0.22621.0",
+  "comparedCustomBuildCommit": "eebeb072a742554c4ebce4ae09158455578afa7b",
+  "comparedCustomBuildRun": "https://github.com/palmoni5/flutter/actions/runs/46742979921"
+}
