@@ -91,14 +91,14 @@ class MeasurementGuards(unittest.TestCase):
 
     def test_second_binary_runs_after_first_assertion_failure(self):
         results, calls = self.run_suites(first_test_fails=True)
-        self.assertEqual(len(calls), 4)
+        self.assertEqual(len(calls), 6)
         self.assertTrue(all(item["measurementComplete"] for item in results))
         self.assertFalse(results[0]["allTestsPassed"])
         self.assertTrue(results[1]["allTestsPassed"])
 
     def test_second_binary_runs_after_first_build_failure_without_false_green(self):
         results, calls = self.run_suites(first_build_fails=True)
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 5)
         self.assertFalse(results[0]["measurementComplete"])
         self.assertIn("Could not build", results[0]["measurementError"])
         self.assertTrue(results[1]["measurementComplete"])
@@ -127,6 +127,52 @@ class MeasurementGuards(unittest.TestCase):
         for key in stamp:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 control.check_stamp({**stamp, key: "0" * 40}, self.target)
+
+    def test_gn_source_default_precedes_compatibility_override(self):
+        values = {
+            "engine_version": self.target["comparedCustomBuildCommit"],
+            "content_hash": self.target["comparedCustomContentHash"],
+            "dart_version": self.target["dartRevision"], "skia_version": self.target["skiaRevision"],
+            "dart_sdk_verification_hash": self.target["dartRevision"][:10],
+            "target_cpu": "x64", "flutter_runtime_mode": "release",
+        }
+        path = self.root / "custom-args.gn"
+        text = "\n".join(f'{key} = "{value}"' for key, value in values.items()) + "\n"
+        text += f'engine_version = "{self.target["engineRevision"]}"\n'
+        path.write_text(text, encoding="utf-8")
+        control.check_gn(path, self.target, phase="custom")
+        path.write_text(text + 'engine_version = "' + "0" * 40 + '"\n', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "engine_version"):
+            control.check_gn(path, self.target, phase="custom")
+
+    def test_custom_targets_keep_exact_filters_and_require_patch_cases(self):
+        manifest = {"testTargets": [
+            {"binary": spec["target"] + ".exe", "filter": spec["filter"], "requiredTests": [f"{spec['requiredSuites'][0]}.NewPatchRegression"]}
+            for spec in control.TEST_TARGETS
+        ]}
+        targets = control.custom_targets(manifest)
+        self.assertEqual(len(targets), 3)
+        self.assertTrue(all(spec["requiredTests"][0].endswith(".NewPatchRegression") for spec in targets))
+        narrowed = copy.deepcopy(manifest)
+        narrowed["testTargets"][1]["filter"] = "AXPositionTest.*"
+        for invalid in (narrowed, {"testTargets": manifest["testTargets"][:-1]}):
+            with self.assertRaises(ValueError):
+                control.custom_targets(invalid)
+
+    def test_matching_failure_names_do_not_approve_or_classify_the_failure(self):
+        for phase, detail in (("baseline", "first"), ("custom", "different")):
+            directory = self.root / phase
+            directory.mkdir()
+            control.write_json(directory / "measurement.json", {
+                "measurementComplete": True, "allTestsPassed": False, "requiredTestsPassed": True,
+                "failureNames": ["Suite.Case"], "detail": detail,
+            })
+        control.compare_measurements(self.root)
+        result = control.read_json(self.root / "comparison.json")
+        self.assertTrue(result["measurementComplete"])
+        self.assertEqual(result["overlappingFailureNames"], ["Suite.Case"])
+        self.assertFalse(result["releaseApproval"])
+        self.assertIn("not determined automatically", result["failureOriginAssessment"])
 
     def test_malformed_or_nonofficial_target_is_rejected(self):
         for field, value in (("sourceRepository", "https://github.com/palmoni5/flutter.git"), ("engineSourceRevision", "main"), ("repository", "another/flutter"), ("engineRevision", "0" * 40)):
@@ -201,6 +247,54 @@ class ExactSourceGuards(unittest.TestCase):
             text = self.git(self.source, "show", "HEAD:DEPS")
         self.assertIn("א", text)
         self.assertIn("‐", text)
+
+    def prepare_custom_commit(self):
+        baseline = self.target["engineSourceRevision"]
+        (self.source / "custom.cc").write_text("reviewed custom fixture\n", encoding="utf-8")
+        self.git(self.source, "add", "custom.cc")
+        self.git(self.source, "commit", "-qm", "custom fixture")
+        self.target["comparedCustomBuildCommit"] = self.git(self.source, "rev-parse", "HEAD")
+        self.git(self.source, "checkout", "--detach", baseline)
+        output = self.root / "custom-evidence"
+        output.mkdir()
+        return output
+
+    def local_git_runner(self, command, path, cwd):
+        command = [str(item) for item in command]
+        if "fetch" in command:
+            # Real Git fetch/checkout using a local origin fixture, never the network.
+            command[command.index("origin")] = str(self.source)
+        result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+        path.write_text(result.stdout, encoding="utf-8")
+        return result.returncode
+
+    def test_custom_transition_preserves_build_objects_and_checks_exact_head(self):
+        output = self.prepare_custom_commit()
+        cache = self.source / "engine/src/out/host_release/preserved.obj"
+        cache.parent.mkdir(parents=True)
+        cache.write_bytes(b"baseline object cache")
+        control.checkout_custom_source(self.source, self.target, output, runner=self.local_git_runner)
+        self.assertEqual(self.git(self.source, "rev-parse", "HEAD"), self.target["comparedCustomBuildCommit"])
+        self.assertEqual(self.git(self.source, "config", "--get", "remote.origin.url"), control.CUSTOM_REPOSITORY)
+        self.assertEqual(cache.read_bytes(), b"baseline object cache")
+        with self.assertRaisesRegex(ValueError, "baseline checkout"):
+            control.checkout_custom_source(self.source, self.target, output, runner=self.local_git_runner)
+
+    def test_custom_transition_rejects_a_dirty_source_before_fetching(self):
+        output = self.prepare_custom_commit()
+        deps = self.source / "DEPS"
+        deps.write_text(deps.read_text() + "\nmodified\n", encoding="utf-8")
+        runner = mock.Mock()
+        with self.assertRaisesRegex(ValueError, "baseline checkout"):
+            control.checkout_custom_source(self.source, self.target, output, runner=runner)
+        runner.assert_not_called()
+
+    def test_custom_transition_rejects_a_moving_ref_or_silent_checkout_drift(self):
+        output = self.prepare_custom_commit()
+        with self.assertRaisesRegex(ValueError, "immutable commit"):
+            control.checkout_custom_source(self.source, {**self.target, "comparedCustomBuildCommit": "main"}, output)
+        with self.assertRaisesRegex(ValueError, "different revision"):
+            control.checkout_custom_source(self.source, self.target, output, runner=lambda *args: 0)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "purpose": "unpatched-native-baseline-measurement",
+  "purpose": "paired-native-baseline-measurement",
   "repository": "palmoni5/flutter",
   "sourceRepository": "https://github.com/flutter/flutter.git",
   "flutterVersion": "3.50.1",
@@ -15,5 +15,6 @@
   "visualCppVersionPrefix": "14.44.",
   "windowsSdkVersion": "10.0.22621.0",
   "comparedCustomBuildCommit": "eebeb072a742554c4ebce4ae09158455578afa7b",
+  "comparedCustomContentHash": "ecb4256ac52e7073bbf8d0ee0819c9973c73d72c",
   "comparedCustomBuildRun": "https://github.com/palmoni5/flutter/actions/runs/46742979921"
 }
