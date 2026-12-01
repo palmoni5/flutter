@@ -1,4 +1,4 @@
-name: Otzaria unpatched engine baseline
+name: Otzaria baseline and custom native measurement
 
 on:
   push:
@@ -10,11 +10,11 @@ permissions:
 
 concurrency:
   group: otzaria-engine-control-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   measure:
-    name: Measure official x64 baseline (no release gate)
+    name: Measure baseline then custom x64 (no release gate)
     if: github.repository == 'palmoni5/flutter'
     runs-on: windows-2022
     timeout-minutes: 120
@@ -33,18 +33,25 @@ jobs:
           python -m unittest discover -s .github/otzaria-engine-control -p 'test_control.py' -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Prepare exact official source without native or Skia patches
+        id: prepare
         shell: pwsh
         run: ./.github/otzaria-engine-control/prepare.ps1
-      - name: Measure both baseline suites and retain assertion failures
+      - name: Measure all three baseline suites and retain assertion failures
         shell: pwsh
         run: |
-          python .github/otzaria-engine-control/control.py measure --source "$env:OTZARIA_CONTROL_SOURCE" --out "$env:GITHUB_WORKSPACE/engine-control-artifacts"
+          python .github/otzaria-engine-control/control.py measure --source "$env:OTZARIA_CONTROL_SOURCE" --out "$env:GITHUB_WORKSPACE/engine-control-artifacts/baseline"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify custom source and measure all three suites incrementally
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          python .github/otzaria-engine-control/control.py custom --source "$env:OTZARIA_CONTROL_SOURCE" --out "$env:GITHUB_WORKSPACE/engine-control-artifacts/custom"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload source proof, logs and baseline failure details
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: otzaria-unpatched-native-baseline-x64
+          name: otzaria-baseline-and-custom-native-x64
           path: engine-control-artifacts/
           if-no-files-found: warn
           retention-days: 30
