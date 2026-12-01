@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "kind": "flutter-framework-source",
+  "repository": "palmoni5/flutter",
+  "branch": "otzaria-sdk/3.50.1-20261201",
+  "releaseIntent": "test-only",
+  "base": {
+    "flutterVersion": "3.50.1",
+    "frameworkRevision": "ae9b586f34a8443573f82ef57c3bf914a908cbf7",
+    "engineArtifactRevision": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
+    "engineGitRevision": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
+    "engineContentHash": "51379e6df48ea8ee7205623b90fe66491cad8df3",
+    "dartSdkVersion": "3.14.0"
+  },
+  "frameworkSourceCommit": "e44be9ce732771ecb60581327bada51e3a9fabc6",
+  "versionPolicy": "Identify this customized SDK by its full commit SHA. The Flutter tool derives a prerelease version from commits after the 3.50.1 tag; that derived string is not an official Flutter release.",
+  "nativeEnginePolicy": "Native engine sources, DEPS, and bin/internal/engine.version are identical to the official base. Any custom Windows engine artifact must be packaged and validated separately.",
+  "patches": [
+    {
+      "order": 1,
+      "file": "patches/001-flutter-196335.patch",
+      "sha256": "9244fadf4b80ce565607e2683ec678536eb039cbaec0ae4515e51ec5af374954",
+      "pullRequest": "https://github.com/flutter/flutter/pull/196335",
+      "upstreamHeadRevision": "9110b3bd47275cf46de71a039ceb437589a792f3",
+      "upstreamBaseRevision": "6b06d150a9789b72040a63699e53d46143df7439",
+      "upstreamHeadRepository": "palmoni5/flutter",
+      "upstreamState": "open",
+      "upstreamDraft": false,
+      "upstreamMerged": false,
+      "upstreamPatchSha256": "9244fadf4b80ce565607e2683ec678536eb039cbaec0ae4515e51ec5af374954",
+      "appliedCommit": "1f33197363159c06e092ec88110de8fcd6f7aa0b",
+      "paths": [
+        "packages/flutter/lib/src/rendering/paragraph.dart",
+        "packages/flutter/test/rendering/paragraph_test.dart"
+      ],
+      "adaptation": "None; exact retrieved PR source delta applies unchanged.",
+      "sequentialApplyCheck": "passed --whitespace=error-all",
+      "appliedCommitUrl": "https://github.com/palmoni5/flutter/commit/1f33197363159c06e092ec88110de8fcd6f7aa0b"
+    },
+    {
+      "order": 2,
+      "file": "patches/002-flutter-196481.patch",
+      "sha256": "48838ffdde8459b2333e13d42f5caab86a912cc9af1a3b63d824dd0ac6596284",
+      "pullRequest": "https://github.com/flutter/flutter/pull/196481",
+      "upstreamHeadRevision": "8665b0c990314932ec11b16be96c455c49198726",
+      "upstreamBaseRevision": "42cd7ee7a3d2fe91c0e6e2841410e44aedbd2c2a",
+      "upstreamHeadRepository": "palmoni5/flutter",
+      "upstreamState": "open",
+      "upstreamDraft": true,
+      "upstreamMerged": false,
+      "upstreamPatchSha256": "48838ffdde8459b2333e13d42f5caab86a912cc9af1a3b63d824dd0ac6596284",
+      "appliedCommit": "91096367d35ac68275b4ce927f16bc62b1694439",
+      "paths": [
+        "packages/flutter/lib/src/widgets/selectable_region.dart",
+        "packages/flutter/test/widgets/selectable_region_test.dart"
+      ],
+      "adaptation": "None; exact retrieved PR source delta applies unchanged.",
+      "sequentialApplyCheck": "passed --whitespace=error-all",
+      "appliedCommitUrl": "https://github.com/palmoni5/flutter/commit/91096367d35ac68275b4ce927f16bc62b1694439"
+    },
+    {
+      "order": 3,
+      "file": "patches/003-flutter-196919.patch",
+      "sha256": "84f08321171833754b9fcd1548e06c80cdee2d764181624e671d9f4408d8e5fa",
+      "pullRequest": "https://github.com/flutter/flutter/pull/196919",
+      "upstreamHeadRevision": "a048eaaf83ea20f6a59fdd570594ea9e44441441",
+      "upstreamBaseRevision": "4dfbad3762c2159d488d6beb647e29d16d381052",
+      "upstreamHeadRepository": "palmoni5/flutter",
+      "upstreamState": "open",
+      "upstreamDraft": true,
+      "upstreamMerged": false,
+      "upstreamPatchSha256": "487742e039a00bfc5af9f23f4d62454b8ab68ff5a687aa1b94bb2cfd0a11b517",
+      "appliedCommit": "65a4449fd55b5afc0fb7e88aca9094475cb9866d",
+      "paths": [
+        "packages/flutter/lib/src/widgets/_selectable_text_group.dart",
+        "packages/flutter/lib/src/widgets/basic.dart",
+        "packages/flutter/lib/src/widgets/text.dart",
+        "packages/flutter/test/widgets/rich_text_test.dart",
+        "packages/flutter/test/widgets/selectable_region_test.dart"
+      ],
+      "adaptation": "Only three patch context regions were changed to match Flutter 3.50.1: the insertion anchor before RichText.createRenderObject, its existing locale expression, and the corresponding updateRenderObject locale expression. The final added/removed PR source lines are unchanged. No newer _effectiveLocale behavior is imported.",
+      "sequentialApplyCheck": "passed --whitespace=error-all",
+      "appliedCommitUrl": "https://github.com/palmoni5/flutter/commit/65a4449fd55b5afc0fb7e88aca9094475cb9866d"
+    },
+    {
+      "order": 4,
+      "file": "patches/004-otzaria-nontext-paragraph-order.patch",
+      "sha256": "3e94cb27483f7efea86d638d1f309e3f40425c40658437626b595a3fbbbf92f0",
+      "kind": "custom-follow-up",
+      "pullRequest": null,
+      "upstreamHeadRevision": null,
+      "upstreamBaseRevision": "65a4449fd55b5afc0fb7e88aca9094475cb9866d",
+      "upstreamState": "local-follow-up",
+      "upstreamDraft": null,
+      "upstreamMerged": false,
+      "appliedCommit": "e44be9ce732771ecb60581327bada51e3a9fabc6",
+      "appliedCommitUrl": "https://github.com/palmoni5/flutter/commit/e44be9ce732771ecb60581327bada51e3a9fabc6",
+      "paths": [
+        "packages/flutter/lib/src/widgets/_selectable_text_group.dart",
+        "packages/flutter/test/widgets/selectable_region_test.dart"
+      ],
+      "adaptation": "Additional fix separate from the upstream PRs: preserve logical text order for paragraph-owned fragments split by non-selectable placeholders, and resolve paragraph selection independently for every such fragment. Selectable WidgetSpan children retain the existing path. No public API change.",
+      "sequentialApplyCheck": "passed --whitespace=error-all",
+      "regressionsAdded": 25
+    }
+  ],
+  "files": [
+    {
+      "path": "packages/flutter/lib/src/rendering/paragraph.dart",
+      "baseGitBlob": "33d65985344e03aedaebbb82b3f692fd4acc12bc",
+      "patchedGitBlob": "5f7bcb98bdc937e3c10dccb4f3ec3df165185046",
+      "sha256": "530ecea05ea2a1796bcf083ab5f769fd9c9b9a9aae2c3c1ebabdd0109dee17ab"
+    },
+    {
+      "path": "packages/flutter/lib/src/widgets/_selectable_text_group.dart",
+      "baseGitBlob": null,
+      "patchedGitBlob": "60711fcf41bd91421f8225859e952c83fa4e0c16",
+      "sha256": "cf9bf6162d043a9c4b5c5bc5abb3fa545e837a119a78f5ed3e90e206fcbf63dd"
+    },
+    {
+      "path": "packages/flutter/lib/src/widgets/basic.dart",
+      "baseGitBlob": "10efe43d119427ea3478e436344da7ec47093da7",
+      "patchedGitBlob": "c8b0cb5773c9c47934917ff36a8a20b045768111",
+      "sha256": "7fab0f974115eeb4b61da0a057062d77e2ea569cf814b05d081670638d679769"
+    },
+    {
+      "path": "packages/flutter/lib/src/widgets/selectable_region.dart",
+      "baseGitBlob": "62c62d2760e5a02ff64394a7ebcbb66aea9cb920",
+      "patchedGitBlob": "4b7c3cee2743c1372e208e238cd2e71dc17229ee",
+      "sha256": "874a04f66ad5deea4fe4623eba6941988c57fcc9bb7c5ca7475806d76c435dd3"
+    },
+    {
+      "path": "packages/flutter/lib/src/widgets/text.dart",
+      "baseGitBlob": "334ef138e817160b94e14e93860bcb6e8f075595",
+      "patchedGitBlob": "7be4d5090047501a6ace87ae214d658df2423216",
+      "sha256": "339e1c4691d8d237c440e0172220e07843b3df0dd18399d4d42aeabcc9d34726"
+    },
+    {
+      "path": "packages/flutter/test/rendering/paragraph_test.dart",
+      "baseGitBlob": "5b0d034e0be2e76ea298ef659d9db049c679bcd2",
+      "patchedGitBlob": "fb7850dafe493df8774da30d07c7a936ee55eb32",
+      "sha256": "b8fe0b5034abb90279b7c9a2b7900933d47e708250d00d83f498289dacc64f57"
+    },
+    {
+      "path": "packages/flutter/test/widgets/rich_text_test.dart",
+      "baseGitBlob": "317056a1543af26e3f86c965f386dbe48312d1ca",
+      "patchedGitBlob": "9d41637f11426259279044931d2867754a04fb32",
+      "sha256": "b09e385a12c6f681d17166edb8cd7792af0c5e7327922a421b4f191222feeace"
+    },
+    {
+      "path": "packages/flutter/test/widgets/selectable_region_test.dart",
+      "baseGitBlob": "0b092acd8b0740977f486a4c42acf254673f6e2b",
+      "patchedGitBlob": "fdcb1f8f38338219a3670c3a15ccebbb75178c0d",
+      "sha256": "511c8db6c70697b8f64d939d1dcb486c4ae98f902a081244cd541058f2292c9d"
+    }
+  ],
+  "requiredFrameworkTests": {
+    "workingDirectory": "packages/flutter",
+    "command": [
+      "../../bin/flutter",
+      "test",
+      "--concurrency=2",
+      "--reporter=json",
+      "test/rendering/paragraph_test.dart",
+      "test/widgets/selectable_region_test.dart",
+      "test/widgets/rich_text_test.dart",
+      "test/widgets/text_test.dart"
+    ],
+    "environment": {
+      "CI": "true"
+    },
+    "reason": "Exercise complete affected selection, RichText, RenderParagraph, and Text test files; test output and exact tested commit are recorded separately."
+  },
+  "applicationIntegration": {
+    "richTextSubclassContract": "A subclass that overrides createRenderObject must initialize the paragraph with the registrar chosen by inherited RichText behavior, not the raw ancestor registrar. The patched private RichText element registers a single group; paragraph and WidgetSpan selectables must join that same group.",
+    "otzariaAffectedWidget": "SelectionFillRichText",
+    "recommendedPublicApiAdaptation": "Construct the custom RenderParagraph with registrar:null, then call super.updateRenderObject(context, renderObject) before returning it. Preserve the custom deferred-registration behavior and test before and after rebuilds.",
+    "status": "The public super.updateRenderObject adapter passed the two LTR before/after-update probes; the current ParagraphSelectionContainer triple-click probe passes all three positions with the separate group follow-up. Full application validation is maintained separately."
+  },
+  "knownBaselineIssues": [
+    {
+      "scope": "RTL text with selectable WidgetSpan text",
+      "expected": "לפני באמצע אחרי",
+      "observed": " אחריבאמצעלפני ",
+      "baselineFrameworkRevision": "ae9b586f34a8443573f82ef57c3bf914a908cbf7",
+      "observedCustomCheckpointCommit": "65a4449fd55b5afc0fb7e88aca9094475cb9866d",
+      "classification": "Observed on the exact official framework base and the three-PR checkpoint; not introduced by these patches.",
+      "rootCause": "The existing container path for selectable WidgetSpan content uses screen order rather than logical InlineSpan order.",
+      "status": "The fourth patch deliberately preserves this path. This source composition does not claim to fix general RTL ordering with selectable WidgetSpan text."
+    }
+  ],
+  "frameworkSourceCommitUrl": "https://github.com/palmoni5/flutter/commit/e44be9ce732771ecb60581327bada51e3a9fabc6",
+  "frameworkSourceTree": "696b3afaff69415bb8dada47ef339aaa3f4f1082",
+  "localValidation": {
+    "frameworkSourceCommit": "e44be9ce732771ecb60581327bada51e3a9fabc6",
+    "sourceEquivalence": "The remote source tree is identical to the locally tested source tree; every tested framework source SHA256 matches the final file manifest.",
+    "frameworkTests": {
+      "files": 4,
+      "cases": 395,
+      "passed": 388,
+      "skipped": 7,
+      "failed": 0,
+      "elapsedSeconds": 20.286,
+      "filters": null,
+      "testConfiguration": "Original framework test files and flutter_test_config.dart, using an isolated offline package configuration.",
+      "dependencyDifferencesFromOfficialLock": {
+        "vector_math": {
+          "expected": "2.4.3",
+          "actual": "2.4.4"
+        },
+        "vm_service": {
+          "expected": "15.3.0",
+          "actual": "15.4.0"
+        }
+      },
+      "finalGate": "The SDK workflow must repeat all four files using the official workspace lock before packaging."
+    },
+    "regressionBeforeFollowUp": {
+      "newCases": 25,
+      "passed": 15,
+      "failed": 10
+    },
+    "richTextGroupAfterFollowUp": {
+      "passed": 37,
+      "failed": 0
+    },
+    "applicationProbesAfterFollowUp": {
+      "paragraphTripleClickPassed": 3,
+      "registrarBeforeAfterUpdateLtrPassed": 2
+    }
+  },
+  "patchReplayTree": "696b3afaff69415bb8dada47ef339aaa3f4f1082"
+}

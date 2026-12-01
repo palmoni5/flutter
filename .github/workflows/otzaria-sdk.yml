@@ -1,0 +1,82 @@
+name: Otzaria framework SDK
+
+on:
+  push:
+    branches: ['otzaria-sdk/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: otzaria-sdk-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: 'true'
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+
+jobs:
+  framework:
+    if: github.repository == 'palmoni5/flutter'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 16
+          persist-credentials: false
+      - name: Fetch the official base tag
+        run: git fetch --no-tags --depth=1 https://github.com/flutter/flutter.git refs/tags/3.50.1:refs/tags/3.50.1
+      - name: Test SDK source and packaging guards
+        run: python3 -m unittest discover -s .github/otzaria-sdk -p 'test_build_sdk.py' -v
+      - name: Verify source and run the affected framework suites
+        run: python3 .github/otzaria-sdk/build_sdk.py test --out "$RUNNER_TEMP/sdk-evidence"
+      - name: Upload framework test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-sdk-framework-evidence
+          path: ${{ runner.temp }}/sdk-evidence/
+          retention-days: 7
+
+  windows:
+    needs: framework
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2022
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 55
+    env:
+      FLUTTER_HOST_ARCH: ${{ matrix.arch }}
+    steps:
+      - name: Preserve source and patch bytes
+        shell: bash
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: flutter
+          fetch-depth: 16
+          persist-credentials: false
+      - name: Fetch the official base tag
+        shell: bash
+        working-directory: flutter
+        run: git fetch --no-tags --depth=1 https://github.com/flutter/flutter.git refs/tags/3.50.1:refs/tags/3.50.1
+      - name: Build a smoke app and package the native SDK
+        shell: pwsh
+        working-directory: flutter
+        run: |
+          python .github/otzaria-sdk/build_sdk.py package --arch '${{ matrix.arch }}' --out "$env:RUNNER_TEMP/sdk-artifacts"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload SDK and its provenance
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-sdk-windows-${{ matrix.arch }}
+          path: ${{ runner.temp }}/sdk-artifacts/
+          compression-level: 0
+          retention-days: 7
