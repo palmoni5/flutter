@@ -53,7 +53,7 @@ jobs:
       OTZARIA_REQUIRE_SEARCH_ENGINE: '1'
       GH_TOKEN: ${{ github.token }}
       OTZARIA_APP_REPOSITORY: palmoni5/otzaria
-      OTZARIA_APP_COMMIT: 1da97af3587d9d0bb310a3c3d49f2a07691fdfd6
+      OTZARIA_APP_COMMIT: 88f107771445ff39120589c58b9a4c8cb57354a2
       OTZARIA_SDK_REVISION: 2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626
       OTZARIA_ENGINE_REVISION: 4d35714800b9266b6693a58e1225ecd7e9e45ed7
       OTZARIA_DART_VERSION: 3.14.0
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           repository: palmoni5/otzaria
-          ref: 1da97af3587d9d0bb310a3c3d49f2a07691fdfd6
+          ref: 88f107771445ff39120589c58b9a4c8cb57354a2
           persist-credentials: false
 
       - name: Verify the pinned app source and SDK manifest
@@ -72,6 +72,11 @@ jobs:
           if ($actual -cne '${{ matrix.arch }}') { throw "Expected ${{ matrix.arch }} host, got $actual" }
           git config core.longpaths true
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ('${{ matrix.platform }}' -eq 'windows') {
+            # Pub clones Git dependencies into separate repositories in its cache.
+            git config --global core.longpaths true
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
           $head = (& git rev-parse HEAD | Out-String).Trim()
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($head -cne $env:OTZARIA_APP_COMMIT) { throw 'Checkout differs from the pinned app commit' }
