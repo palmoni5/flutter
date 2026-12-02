@@ -39,13 +39,13 @@ jobs:
       - name: Measure all three baseline suites and retain assertion failures
         shell: pwsh
         run: |
-          python .github/otzaria-engine-control/control.py measure --source "$env:OTZARIA_CONTROL_SOURCE" --out "$env:GITHUB_WORKSPACE/engine-control-artifacts/baseline"
+          python .github/otzaria-engine-control/control.py measure --source "$env:OTZARIA_CONTROL_SOURCE" --out "$env:GITHUB_WORKSPACE/engine-control-artifacts/baseline" --runtime-out "$env:GITHUB_WORKSPACE/engine-control-runtime/baseline"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify custom source and measure all three suites incrementally
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         shell: pwsh
         run: |
-          python .github/otzaria-engine-control/control.py custom --source "$env:OTZARIA_CONTROL_SOURCE" --out "$env:GITHUB_WORKSPACE/engine-control-artifacts/custom"
+          python .github/otzaria-engine-control/control.py custom --source "$env:OTZARIA_CONTROL_SOURCE" --out "$env:GITHUB_WORKSPACE/engine-control-artifacts/custom" --runtime-out "$env:GITHUB_WORKSPACE/engine-control-runtime/custom"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload source proof, logs and baseline failure details
         if: always()
@@ -56,3 +56,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
           compression-level: 6
+      - name: Preserve baseline binaries and fixtures for replay without compilation
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-native-control-runtime-baseline-x64
+          path: engine-control-runtime/baseline/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 0
+      - name: Preserve custom binaries and fixtures for replay without compilation
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-native-control-runtime-custom-x64
+          path: engine-control-runtime/custom/
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 0
