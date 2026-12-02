@@ -1,0 +1,127 @@
+name: Otzaria Windows app with combined SDK candidate
+
+on:
+  push:
+    branches: ['otzaria-app-native/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: otzaria-app-native-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: 'true'
+  BOT: 'true'
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  DART_SUPPRESS_ANALYTICS: 'true'
+  FLUTTER_WINDOWING: 'false'
+  FLUTTER_WINDOWS: 'true'
+  CARGO_BUILD_JOBS: '2'
+  CMAKE_BUILD_PARALLEL_LEVEL: '4'
+  UseMultiToolTask: 'true'
+  EnforceProcessCountAcrossBuilds: 'true'
+  GIT_CONFIG_COUNT: '4'
+  GIT_CONFIG_KEY_0: core.longpaths
+  GIT_CONFIG_VALUE_0: 'true'
+  GIT_CONFIG_KEY_1: core.autocrlf
+  GIT_CONFIG_VALUE_1: 'false'
+  GIT_CONFIG_KEY_2: core.eol
+  GIT_CONFIG_VALUE_2: lf
+  GIT_CONFIG_KEY_3: core.symlinks
+  GIT_CONFIG_VALUE_3: 'false'
+
+jobs:
+  configuration:
+    if: github.repository == 'palmoni5/flutter' && startsWith(github.ref, 'refs/heads/otzaria-app-native/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      assembly-commit: ${{ steps.policy.outputs.assembly-commit }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/otzaria-app-native
+      - name: Require enabled policy and complete SDK artifact pins
+        id: policy
+        run: python3 .github/otzaria-app-native/build.py validate
+
+  app:
+    needs: configuration
+    name: Build Otzaria native test candidate (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2025
+            rust-host: x86_64-pc-windows-msvc
+          - arch: arm64
+            runner: windows-11-arm
+            rust-host: aarch64-pc-windows-msvc
+    env:
+      FLUTTER_HOST_ARCH: ${{ matrix.arch }}
+      RUSTUP_TOOLCHAIN: 1.99.0-${{ matrix.rust-host }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/otzaria-app-native
+      - name: Check out the exact SDK producer and its existing validators
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: palmoni5/flutter
+          ref: ${{ needs.configuration.outputs.assembly-commit }}
+          path: sdk-producer
+          persist-credentials: false
+          sparse-checkout: |
+            .github/otzaria-engine
+            .github/otzaria-sdk-native
+      - name: Check out the exact app source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: palmoni5/otzaria
+          ref: e80947dc1c2dd8af9c8052f31b1e56dbf6c16884
+          path: app
+          persist-credentials: false
+      - name: Install the app's native Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: 1.99.0-${{ matrix.rust-host }}
+          targets: ${{ matrix.rust-host }}
+      - name: Build the pinned app and verify all emitted engine copies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $actual = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+          if ($actual -cne '${{ matrix.arch }}') { throw "Expected native ${{ matrix.arch }} host, got $actual" }
+          $work = Join-Path ([IO.Path]::GetPathRoot($env:GITHUB_WORKSPACE)) 'otz-app-native'
+          python .github/otzaria-app-native/build.py build --arch '${{ matrix.arch }}' --app-root app --assembly-source sdk-producer --work-root $work --output app-candidate-artifact
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload the whole portable Release directory
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-app-native-test-candidate-windows-${{ matrix.arch }}
+          path: app-candidate-artifact/package/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve source, SDK and build evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-app-native-candidate-evidence-${{ matrix.arch }}
+          path: app-candidate-artifact/evidence/
+          if-no-files-found: warn
+          retention-days: 30
