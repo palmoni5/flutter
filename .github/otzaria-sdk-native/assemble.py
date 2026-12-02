@@ -24,6 +24,9 @@ import overlay
 ROOT = Path(__file__).resolve().parent
 downloader = gates.load_module("candidate_download", gates.ENGINE_INFRA / "download_artifact.py")
 sdk_evidence = gates.load_module("candidate_sdk_evidence", gates.ENGINE_INFRA / "extract_sdk_evidence.py")
+OMITTED_FIXTURE = "engine/src/flutter/flutter_frontend_server/test/fixtures/.dart_tool/package_config.json"
+OMITTED_FIXTURE_BLOB = "f3ad2e285852e359f8d5ea42f07b2a4f38480565"
+OMITTED_FIXTURE_BYTES = 224
 
 
 def write_json(path, data):
@@ -223,12 +226,73 @@ void main(List<String> arguments) {
     return result
 
 
+def source_status(sdk):
+    # Keep porcelain's leading index/worktree columns and unquoted path bytes.
+    raw = subprocess.check_output(["git", "-C", str(sdk), "status", "--porcelain=v1", "-z", "--untracked-files=all"])
+    return raw.decode("utf-8").split("\0")[:-1]
+
+
+def reconstruct_omitted_fixture(sdk, evidence):
+    """Recover only the reviewed tracked fixture omitted by the base SDK ZIP."""
+    sdk = Path(sdk).resolve()
+    target = sdk / OMITTED_FIXTURE
+    report = {
+        "schemaVersion": 1, "expectedFrameworkRevision": gates.FRAMEWORK,
+        "path": OMITTED_FIXTURE, "expectedGitBlob": OMITTED_FIXTURE_BLOB,
+        "expectedBytes": OMITTED_FIXTURE_BYTES, "reconstructed": False,
+        "complete": False, "releaseApproval": False,
+    }
+    try:
+        gates.require((sdk / ".git").is_dir(), "Source reconstruction requires the SDK's own Git checkout")
+        report["frameworkRevision"] = git(sdk, "rev-parse", "HEAD")
+        report["beforeGitStatus"] = source_status(sdk)
+        gates.require(report["frameworkRevision"] == gates.FRAMEWORK,
+                      "Source reconstruction requires the exact pinned framework HEAD")
+        gates.require(report["beforeGitStatus"] in ([], [f" D {OMITTED_FIXTURE}"]),
+                      f"Source reconstruction refuses other SDK changes: {report['beforeGitStatus']!r}")
+        entry = git(sdk, "ls-tree", "HEAD", "--", OMITTED_FIXTURE)
+        gates.require(entry == f"100644 blob {OMITTED_FIXTURE_BLOB}\t{OMITTED_FIXTURE}",
+                      "The tracked fixture does not match its reviewed Git blob and mode")
+        data = subprocess.check_output(["git", "-C", str(sdk), "cat-file", "blob", OMITTED_FIXTURE_BLOB])
+        blob = hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+        gates.require(len(data) == OMITTED_FIXTURE_BYTES and blob == OMITTED_FIXTURE_BLOB,
+                      "The fixture Git object bytes differ from the reviewed pin")
+        gates.require(not target.is_symlink() and target.resolve().is_relative_to(sdk)
+                      and not any(parent.is_symlink() for parent in target.parents if parent != sdk and parent.is_relative_to(sdk)),
+                      "The tracked fixture path contains a symbolic entry")
+        if report["beforeGitStatus"]:
+            gates.require(not target.exists(), "The omitted tracked fixture must be missing, not replaced")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as output:
+                output.write(data)
+            report["reconstructed"] = True
+        gates.require(target.is_file() and target.read_bytes() == data,
+                      "The existing or reconstructed fixture differs from its exact Git bytes")
+        report["fixture"] = {"gitBlob": blob, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        report["afterGitStatus"] = source_status(sdk)
+        gates.require(not report["afterGitStatus"] and git(sdk, "rev-parse", "HEAD") == gates.FRAMEWORK,
+                      f"SDK source is not pristine after fixture reconstruction: {report['afterGitStatus']!r}")
+        report["complete"] = True
+        return report
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        report["error"] = str(error)
+        raise
+    finally:
+        if "afterGitStatus" not in report:
+            try:
+                report["afterGitStatus"] = source_status(sdk)
+            except (OSError, subprocess.SubprocessError) as error:
+                report["afterGitStatusError"] = str(error)
+        write_json(evidence / "source-reconstruction.json", report)
+
+
 def write_archive(sdk, output):
+    tracked = set(subprocess.check_output(["git", "-C", str(sdk), "ls-files", "-z"]).decode("utf-8").split("\0")[:-1])
     temporary = output.with_suffix(".zip.part")
     with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True) as package:
         for path in sorted(sdk.rglob("*")):
             relative = path.relative_to(sdk)
-            if ".dart_tool" in relative.parts or "__pycache__" in relative.parts:
+            if relative.as_posix() not in tracked and (".dart_tool" in relative.parts or "__pycache__" in relative.parts):
                 continue
             gates.require(not path.is_symlink(), "A combined Windows SDK must not contain actual symlinks")
             if path.is_file():
@@ -254,6 +318,7 @@ def assemble(policy, arch, work, output, control_source):
     with zipfile.ZipFile(sdk_zip) as package:
         package.extractall(extracted)
     sdk = extracted / "flutter"
+    source_reconstruction = reconstruct_omitted_fixture(sdk, evidence)
     engine_zip = inputs / "engine/complete" / f"flutter_windows-windows-{arch}-release.zip"
     provenance = {
         "schemaVersion": 1, "architecture": arch, "frameworkRevision": gates.FRAMEWORK,
@@ -285,6 +350,7 @@ def assemble(policy, arch, work, output, control_source):
         "archive": {"file": archive.name, "sha256": gates.native.digest(archive), "bytes": archive.stat().st_size},
         "candidateGateSha256": gate_sha, "smoke": measured_smoke, "baselineRestoreExercised": True,
         "restoreResult": restored, "overlay": reapplied, "releaseApproval": False,
+        "sourceReconstruction": source_reconstruction,
         "nativeModeScope": gate["nativeModeScope"], "inputArtifacts": receipts,
     }
     write_json(evidence / "combined-candidate-evidence.json", result)
