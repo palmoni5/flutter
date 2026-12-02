@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "authorizationDate": "2026-12-02",
+  "repository": "palmoni5/flutter",
+  "publicationAuthorized": true,
+  "regularOtzariaBuildIntegrationAuthorized": true,
+  "authorizingInstruction": "אז תעשה מהם רילייסים קבועים ואז לחבר",
+  "scope": "Promote the exact already tested Windows SDK and native engine archives to permanent releases and connect the regular Otzaria Windows builds. No binary rebuild or historical evidence rewrite.",
+  "releaseAuthor": "palmoni5",
+  "publicationActor": "palmoni5",
+  "draftReleaseIds": {
+    "sdk": 466242975,
+    "native": 466241934
+  },
+  "assetUploadDelegation": {
+    "mechanism": "GitHub Actions GITHUB_TOKEN",
+    "onBehalfOf": "palmoni5",
+    "requiredWorkflowActor": "palmoni5",
+    "repository": "palmoni5/flutter",
+    "allowedAction": "Upload new assets to the two exact existing drafts, then verify their bytes and metadata.",
+    "releaseCreateEditDeletePublishAllowed": false
+  },
+  "historicalEvidenceUnmodified": true,
+  "historicalCandidateReleaseApprovalRemainsFalse": true,
+  "knownNativeResult": {
+    "pairedControlRunId": 46776549666,
+    "runAttempt": 2,
+    "requiredCustomTestsPassed": 21,
+    "sharedFailure": "AXPlatformNodeTextProviderTest.ITextProviderRangeFromChildMultipleChildren",
+    "allNativeTestsPassed": false,
+    "scope": "Paired native unit tests were executed on x64; this does not assert ARM64 native unit-test execution or manual ARM64 application testing."
+  }
+}
