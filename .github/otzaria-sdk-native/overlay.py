@@ -55,7 +55,8 @@ def identity(sdk, expected_framework):
     require(re.fullmatch(r"[0-9a-f]{40}", expected_framework), "Expected a full framework pin")
     require((sdk / ".git").is_dir(), "The SDK must contain its own Git checkout")
     require(git(sdk, "rev-parse", "HEAD") == expected_framework, "SDK framework HEAD differs from the pin")
-    require(not git(sdk, "status", "--porcelain", "--untracked-files=no"), "SDK tracked source is dirty")
+    tracked_status = git(sdk, "status", "--porcelain", "--untracked-files=no")
+    require(not tracked_status, f"SDK tracked source is dirty:\n{tracked_status}")
     require(regular(sdk, "bin/internal/engine.version").read_text().strip() == ENGINE,
             "The canonical engine.version must retain the official compatibility pin")
     require(regular(sdk, "bin/cache/dart-sdk/version").read_text().strip() == "3.14.0", "Unexpected SDK Dart version")
