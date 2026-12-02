@@ -1,0 +1,83 @@
+name: Promote verified Otzaria binaries into existing drafts
+
+on:
+  push:
+    branches: [otzaria-release/windows-20261202]
+    paths:
+      - .github/otzaria-release-promotion/**
+      - .github/workflows/otzaria-promote-verified-releases.yml
+  workflow_dispatch:
+    inputs:
+      upload_assets:
+        description: Upload exact verified assets into the two existing palmoni5 draft releases
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: otzaria-permanent-release-draft-upload
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: >-
+      github.repository == 'palmoni5/flutter' &&
+      github.actor == 'palmoni5' &&
+      github.ref == 'refs/heads/otzaria-release/windows-20261202'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the bounded promotion guards
+        run: python3 -B -m unittest discover -s .github/otzaria-release-promotion/tests -p 'test_*.py' -v
+      - name: Validate exact source runs before draft staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B .github/otzaria-release-promotion/promotion.py validate
+
+  upload-assets-only:
+    needs: validate
+    if: >-
+      github.repository == 'palmoni5/flutter' &&
+      github.actor == 'palmoni5' &&
+      github.ref == 'refs/heads/otzaria-release/windows-20261202' &&
+      (github.event_name == 'push' || inputs.upload_assets == true)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Stage the exact tested archives and unchanged evidence
+        run: python3 -B .github/otzaria-release-promotion/promotion.py stage --work promotion-work
+      - name: Upload to existing draft IDs and verify every server digest
+        run: python3 -B .github/otzaria-release-promotion/promotion.py publish-existing --work promotion-work
+      - name: Preserve promotion and upload receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-permanent-release-promotion-evidence-${{ github.run_attempt }}
+          path: |
+            promotion-work/evidence/
+            promotion-work/assets/*/promotion-manifest.json
+            promotion-work/assets/*/SHA256SUMS.txt
+            promotion-work/assets/*/publication-authorization.json
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
