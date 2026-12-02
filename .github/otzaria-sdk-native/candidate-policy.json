@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "enabled": false,
+  "enabled": true,
   "repository": "palmoni5/flutter",
   "purpose": "combined-sdk-test-candidate",
   "releaseApproval": false,
@@ -28,10 +28,21 @@
   "control": {
     "runId": 46776549666,
     "workflowCommit": "a84ad2f3118bc572c58b2324d6d6dbe9df88077a",
-    "artifact": null,
+    "artifact": {
+      "id": 15590566810,
+      "name": "otzaria-baseline-and-custom-native-x64",
+      "sha256": "45b5d59b000ece6daa70b3a0e835da8a204913bc56b905d0b8fabbfe8f680041"
+    },
     "jobName": "Measure baseline then custom x64 (no release gate)"
   },
-  "reviewedBaselineFailures": [],
+  "reviewedBaselineFailures": [
+    {
+      "test": "AXPlatformNodeTextProviderTest.ITextProviderRangeFromChildMultipleChildren",
+      "baselineSignature": "c344a2e94af721929d3df5ac046fc967a16218a35e5115f317cf360ccd53731f",
+      "customSignature": "bc152c71f58a51bab91aa86e7cf2f542ff8806f509e6cb8c411cc757f9101b14",
+      "assessment": "Reviewed the complete baseline and custom assertion details and XML from run 46776549666 attempt 2. Both GetText results omit the same U+FFFC object replacement character before ok.; expected and actual strings and all failure details are identical except source line 354 versus 409. This is the only failure in each phase, with identical recorded compiler, Windows SDK, runner image and test filters. All 21 required custom regressions passed, including all six KeyboardTest cases after the generated AOT fixture was staged. This is a measured shared baseline failure, not proof of its causal origin; retain it as a failure and permit this test candidate only. The original release gate and releaseApproval=false remain unchanged."
+    }
+  ],
   "architectures": {
     "x64": {
       "sdkArtifact": {
