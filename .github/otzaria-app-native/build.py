@@ -230,8 +230,10 @@ if ($arch -eq 'x64') {
 $destination = Join-Path $env:OTZARIA_APP_ROOT "installer\vcredist\$arch"
 New-Item -ItemType Directory -Force -Path $destination | Out-Null
 $files = @('msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'msvcp140_atomic_wait.dll',
-    'msvcp140_codecvt_ids.dll', 'vcruntime140.dll', 'vcruntime140_1.dll',
+    'msvcp140_codecvt_ids.dll', 'vcruntime140.dll',
     'vcruntime140_threads.dll', 'concrt140.dll', 'vccorlib140.dll')
+# The FH4 runtime is for x64; System32 on an ARM64 runner also contains its x64 copy.
+if ($arch -eq 'x64') { $files += 'vcruntime140_1.dll' }
 $records = @()
 foreach ($name in $files) {
     $source = Join-Path $env:SystemRoot "System32\$name"
@@ -298,6 +300,103 @@ def inventory_release(app, release, arch, evidence):
     write_json(evidence / "bundle-architecture-check.json", {"architecture": arch, "passed": not errors, "errors": errors})
     require(not errors, "Release bundle validation failed; inspect bundle-architecture-check.json and release-files.json.")
     return inventory, native_assets
+
+
+def find_import_linker(app, evidence, run):
+    build_dir = app / "build/windows/arm64"
+    cache = build_dir / "CMakeCache.txt"
+
+    def selected(value, source):
+        tool = Path(value.strip().strip('"'))
+        require(tool.is_absolute() and tool.name.lower() == "link.exe" and tool.is_file(),
+                f"The explicit MSVC linker is unavailable: {source}: {value}")
+        return {"path": str(tool.resolve()), "sha256": digest(tool), "source": source,
+                "cmakeCacheSha256": digest(cache)}
+
+    entries = [line for line in cache.read_text(encoding="utf-8-sig").splitlines()
+               if re.match(r"\s*CMAKE_LINKER(?=[:=\s]|$)", line)]
+    require(len(entries) <= 1, "CMakeCache contains multiple CMAKE_LINKER entries.")
+    if entries:
+        entry = re.fullmatch(r"CMAKE_LINKER:[A-Z_]+=(.*)", entries[0])
+        require(entry is not None, "CMakeCache contains a malformed CMAKE_LINKER entry.")
+        return selected(entry[1], "CMakeCache.txt:CMAKE_LINKER")
+    # Visual Studio generators may keep the exact compiler tools in this file instead.
+    for config in sorted(build_dir.glob("CMakeFiles/*/CMakeCXXCompiler.cmake")):
+        contents = config.read_text(encoding="utf-8-sig")
+        for key in ("CMAKE_LINKER", "CMAKE_CXX_COMPILER"):
+            values = re.findall(rf'(?m)^set\({key} "([^"\r\n]*)"\)', contents)
+            require(len(values) <= 1, f"Multiple {key} entries in {config.name}.")
+            if values:
+                value = values[0] if key == "CMAKE_LINKER" else str(Path(values[0]).with_name("link.exe"))
+                if key == "CMAKE_LINKER" or Path(value).is_file():
+                    return selected(value, f"{config.relative_to(build_dir).as_posix()}:{key}")
+    # Use the installed Microsoft tool if CMake recorded neither absolute tool path.
+    locators = [Path(found)] if (found := shutil.which("vswhere.exe")) else []
+    for name in ("ProgramFiles(x86)", "ProgramFiles", "ProgramW6432"):
+        if os.environ.get(name):
+            locators.append(Path(os.environ[name]) / "Microsoft Visual Studio/Installer/vswhere.exe")
+    vswhere = next((path for path in locators if path.is_file()), None)
+    require(vswhere is not None, "CMake did not record its linker and Microsoft's vswhere.exe was not found.")
+    raw = run("runtime-imports-vswhere.log", [vswhere, "-all", "-products", "*", "-prerelease",
+                                           "-format", "json", "-utf8"], timeout=60)
+    installations = json.loads(raw.decode("utf-8-sig"))
+    require(isinstance(installations, list), "vswhere did not return an installation list.")
+    for installation in installations:
+        root = Path(installation["installationPath"]) / "VC/Tools/MSVC"
+        versions = sorted((path for path in root.glob("*") if path.is_dir()
+                           and re.fullmatch(r"\d+(?:\.\d+)+", path.name)),
+                          key=lambda path: tuple(map(int, path.name.split("."))), reverse=True)
+        for version in versions:
+            for host, target in (("Hostarm64", "arm64"), ("Hostx64", "arm64"), ("Hostx64", "x64")):
+                tool = version / "bin" / host / target / "link.exe"
+                if tool.is_file():
+                    return selected(str(tool), f"vswhere:{installation['installationPath']}")
+    raise ValueError("No installed MSVC link.exe was found for the ARM64 import check.")
+
+
+def parse_msvc_imports(raw, binary):
+    text = raw.decode("utf-8-sig")
+    dumps = re.findall(r"(?m)^Dump of file ([^\r\n]+)\r?$", text)
+    require(re.search(r"(?m)^Microsoft \(R\) COFF/PE Dumper Version \S+", text)
+            and len(dumps) == 1 and Path(dumps[0].strip().strip('"')).resolve() == binary.resolve()
+            and re.search(r"(?m)^File Type: (?:DLL|EXECUTABLE IMAGE)\r?$", text)
+            and re.search(r"(?m)^\s*Summary\s*$", text),
+            f"Unrecognized or incomplete Microsoft /IMPORTS output for {binary.name}.")
+    modules = sorted(set(name.lower() for name in re.findall(r"(?im)^[ \t]+(\S+\.dll)[ \t]*\r?$", text)))
+    # /IMPORTS reports ordinary and delay imports; inspect the raw text as well
+    # so an unexpected module-line format cannot hide the specifically omitted DLL.
+    return modules, "vcruntime140_1.dll" in text.lower()
+
+
+def verify_arm64_runtime_imports(app, release, inventory, evidence, run):
+    result = {"schemaVersion": 1, "architecture": "arm64", "omittedRuntime": "vcruntime140_1.dll",
+              "method": "Microsoft link /dump /imports (ordinary and delay-loaded imports)",
+              "passed": False, "files": {}}
+    report = evidence / "arm64-runtime-imports.json"
+    (evidence / "runtime-imports").mkdir(parents=True, exist_ok=True)
+    try:
+        result["tool"] = find_import_linker(app, evidence, run)
+        for index, (relative, item) in enumerate(inventory.items()):
+            if "pe" not in item:
+                continue
+            binary = release / relative
+            require(digest(binary) == item["sha256"], f"PE changed before import inspection: {relative}")
+            log = f"runtime-imports/{index:03d}-{binary.name}.log"
+            raw = run(log, [result["tool"]["path"], "/dump", "/imports", binary], timeout=60)
+            modules, omitted_module_seen = parse_msvc_imports(raw, binary)
+            result["files"][relative] = {"sha256": item["sha256"], "modules": modules,
+                                         "rawLog": log, "rawLogSha256": hashlib.sha256(raw).hexdigest()}
+            require(not omitted_module_seen, f"ARM64 PE still imports the omitted x64 runtime: {relative}")
+        require("flutter_windows.dll" in result["files"].get("otzaria.exe", {}).get("modules", []),
+                "The import parser did not find otzaria.exe's required flutter_windows.dll dependency.")
+        result["passed"] = True
+    except Exception as error:
+        result["error"] = str(error)
+        raise
+    finally:
+        write_json(report, result)
+    return {"passed": True, "checkedFiles": len(result["files"]), "omittedRuntime": result["omittedRuntime"],
+            "evidenceFile": report.name, "evidenceSha256": digest(report)}
 
 
 def build(policy, arch, app, assembly_source, work, output):
@@ -396,6 +495,8 @@ def build(policy, arch, app, assembly_source, work, output):
     for record in read_json(evidence / "vcredist.json"):
         require(digest(release / record["file"]) == record["sha256"], "The bundled VC runtime differs from staged bytes.")
     inventory, native_assets = inventory_release(app, release, arch, evidence)
+    runtime_imports = (verify_arm64_runtime_imports(app, release, inventory, evidence, run)
+                       if arch == "arm64" else {"applicable": False, "reason": "x64 includes vcruntime140_1.dll"})
     package_out = output / "package"
     package_out.mkdir(parents=True, exist_ok=True)
     archive = package_out / f"otzaria-{APP[:12]}-windows-{arch}-native-test-candidate.zip"
@@ -415,6 +516,7 @@ def build(policy, arch, app, assembly_source, work, output):
         "appSourceBefore": initial, "appSourceAfter": final_source,
         "archive": {"file": archive.name, "sha256": digest(archive), "bytes": archive.stat().st_size},
         "files": len(inventory), "nativeAssets": len(native_assets),
+        "arm64RuntimeImports": runtime_imports,
         "buildAndDllVerificationPassed": True, "appUiTested": False, "releaseApproval": False,
         "scope": "Windows release compilation and complete portable bundle with verified custom DLL. Otzaria was not launched; existing widget/unit evidence is separate.",
         "contentScope": "Every generated Release file is packaged. Optional biographies, bundled library/plugin downloads and production credentials are not staged.",
