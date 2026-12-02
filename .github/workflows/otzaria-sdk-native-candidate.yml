@@ -1,0 +1,127 @@
+name: Otzaria combined SDK test candidate
+
+on:
+  push:
+    branches: ['otzaria-sdk-native/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: otzaria-sdk-native-candidate-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: 'true'
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+
+jobs:
+  configuration:
+    if: github.repository == 'palmoni5/flutter' && startsWith(github.ref, 'refs/heads/otzaria-sdk-native/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      control-source: ${{ steps.policy.outputs.control-source }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/otzaria-engine
+            .github/otzaria-sdk-native
+      - name: Require completed artifact pins and explicit failure review
+        id: policy
+        run: |
+          python3 .github/otzaria-sdk-native/assemble.py validate
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          policy = json.loads(Path('.github/otzaria-sdk-native/candidate-policy.json').read_text())
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f"control-source={policy['control']['workflowCommit']}\n")
+          PY
+      - name: Check out the exact paired-measurement verifier
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: palmoni5/flutter
+          ref: ${{ steps.policy.outputs.control-source }}
+          path: control-source
+          persist-credentials: false
+          sparse-checkout: .github/otzaria-engine-control
+      - name: Test candidate gates, release isolation and reversible overlays
+        env:
+          CANDIDATE_CONTROL_SOURCE: ${{ github.workspace }}/control-source
+        run: |
+          python3 -m unittest discover -s .github/otzaria-sdk-native/tests -v
+          python3 -m unittest discover -s .github/otzaria-engine/tests -v
+
+  candidate:
+    needs: configuration
+    name: Assemble test candidate (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2022
+          - arch: arm64
+            runner: windows-11-arm
+    env:
+      FLUTTER_HOST_ARCH: ${{ matrix.arch }}
+      OTZARIA_ARCH: ${{ matrix.arch }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Preserve source bytes and support nested dependency paths
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          git config --global core.symlinks false
+          git config --global core.longpaths true
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/otzaria-engine
+            .github/otzaria-sdk-native
+      - name: Check out the exact paired-measurement verifier
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: palmoni5/flutter
+          ref: ${{ needs.configuration.outputs.control-source }}
+          path: control-source
+          persist-credentials: false
+          sparse-checkout: .github/otzaria-engine-control
+      - name: Verify completed evidence, relocate SDK, overlay release engine and prove emitted DLL
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $hostArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+          if ($hostArch -ne $env:OTZARIA_ARCH) { throw "Expected native $env:OTZARIA_ARCH, got $hostArch" }
+          $work = Join-Path ([IO.Path]::GetPathRoot($env:GITHUB_WORKSPACE)) 'otz-sdk-candidate'
+          python .github/otzaria-sdk-native/assemble.py assemble --arch $env:OTZARIA_ARCH --work-root $work --output candidate-artifact --control-source control-source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload the completed test candidate SDK
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-sdk-native-test-candidate-windows-${{ matrix.arch }}
+          path: candidate-artifact/package/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Retain small candidate evidence even when a gate fails
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: otzaria-sdk-native-candidate-evidence-${{ matrix.arch }}
+          path: candidate-artifact/evidence/
+          if-no-files-found: warn
+          retention-days: 30

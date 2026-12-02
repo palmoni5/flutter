@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "enabled": false,
+  "repository": "palmoni5/flutter",
+  "purpose": "combined-sdk-test-candidate",
+  "releaseApproval": false,
+  "frameworkRevision": "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626",
+  "compatibilityEngineVersion": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
+  "customEngineSourceCommit": "eebeb072a742554c4ebce4ae09158455578afa7b",
+  "sdkRunId": 46756710289,
+  "engineRunId": 46742979921,
+  "runtime": {
+    "runId": 46764047660,
+    "workflowCommit": "6d0bad720e83a01daf2ad64257ef7911b011779b",
+    "artifacts": {
+      "x64": {
+        "id": 15547899835,
+        "name": "otzaria-engine-diagnostic-runtime-x64",
+        "sha256": "856615400813635d03e8e465ea8876b369fd089fc8526a82cabe8c1611820e93"
+      },
+      "arm64": {
+        "id": 15550721387,
+        "name": "otzaria-engine-diagnostic-runtime-arm64",
+        "sha256": "7b462e779ffe75ac8f9d95022f200cced9cf3c792960a6d27a85e0df6bc282bd"
+      }
+    }
+  },
+  "control": {
+    "runId": 46776549666,
+    "workflowCommit": "a84ad2f3118bc572c58b2324d6d6dbe9df88077a",
+    "artifact": null,
+    "jobName": "Measure baseline then custom x64 (no release gate)"
+  },
+  "reviewedBaselineFailures": [],
+  "architectures": {
+    "x64": {
+      "sdkArtifact": {
+        "id": 15543954776,
+        "name": "otzaria-sdk-windows-x64",
+        "sha256": "0f1a216a5ef1ef6a28a468287411dd34b31208bbbf3ac97c555570e9d7320dae"
+      },
+      "sdkZipSha256": "9c04228d1bbbe34dea0773ce2f09e1ed02adbd15507fa05493da895690667a5d",
+      "engineArtifact": {
+        "id": 15544901163,
+        "name": "otzaria-complete-windows-x64",
+        "sha256": "50450d16a6559360f5433bb77e33ced4231b6a89cbe518c2ebb3392ac8609fa8"
+      },
+      "engineZipSha256": "185450e137292db5e65ebdd934b07213e2bc413f218b2475d0c6157974b6050f"
+    },
+    "arm64": {
+      "sdkArtifact": {
+        "id": 15543964829,
+        "name": "otzaria-sdk-windows-arm64",
+        "sha256": "28dd81e64f824fd2a8f037adc80b36fe3474493c606b7f6433e8a644530271c9"
+      },
+      "sdkZipSha256": "7e60b2b3501d39ef47087a13c77bdd083f917f620ee06b81436e5e3e70f92ce9",
+      "engineArtifact": {
+        "id": 15544239216,
+        "name": "otzaria-complete-windows-arm64",
+        "sha256": "48835269b22bbd70c656dd0a73942df09058ab3def23fb0b04e595d5e11c4f6d"
+      },
+      "engineZipSha256": "557289ae18b0d791d33b3a7cf51888a7df10604e44683732602a34c88240a601"
+    }
+  }
+}
