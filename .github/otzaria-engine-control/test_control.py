@@ -66,7 +66,7 @@ class MeasurementGuards(unittest.TestCase):
                 self.xml.write_text(fixture_xml(spec, failed=failed), encoding="utf-8")
                 control.inspect_gtest(self.xml, code, spec)
 
-    def run_suites(self, *, first_build_fails=False, first_test_fails=False):
+    def run_suites(self, *, first_build_fails=False, first_test_fails=False, missing_windows_fixture=False):
         out = self.root / "evidence"
         out.mkdir()
         build = self.root / "engine/src/out/host_release"
@@ -74,12 +74,21 @@ class MeasurementGuards(unittest.TestCase):
         calls = []
         for spec in control.TEST_TARGETS:
             (build / f"{spec['target']}.exe").touch()
+        if not missing_windows_fixture:
+            fixture = build / control.WINDOWS_AOT_FIXTURE
+            fixture.parent.mkdir(parents=True)
+            fixture.write_bytes(b"generated AOT fixture")
+        else:
+            # A stale staged copy must not hide the missing current-build input.
+            (build / "aot.so").write_bytes(b"stale previous phase")
 
         def runner(command, path, cwd):
             calls.append(command)
             if str(command[0]).endswith("ninja.exe"):
                 return 1 if first_build_fails and command[-1] == control.TEST_TARGETS[0]["target"] else 0
             spec = next(spec for spec in control.TEST_TARGETS if str(command[0]).endswith(f"{spec['target']}.exe"))
+            if spec["target"] == "flutter_windows_unittests":
+                self.assertEqual((build / "aot.so").read_bytes(), b"generated AOT fixture")
             failed = first_test_fails and spec == control.TEST_TARGETS[0]
             (out / f"{spec['target']}.xml").write_text(fixture_xml(spec, failed=failed), encoding="utf-8")
             return 1 if failed else 0
@@ -102,6 +111,87 @@ class MeasurementGuards(unittest.TestCase):
         self.assertFalse(results[0]["measurementComplete"])
         self.assertIn("Could not build", results[0]["measurementError"])
         self.assertTrue(results[1]["measurementComplete"])
+
+    def test_missing_generated_aot_stops_windows_execution_and_marks_incomplete(self):
+        results, calls = self.run_suites(missing_windows_fixture=True)
+        self.assertEqual(len(calls), 5)
+        self.assertTrue(all(item["measurementComplete"] for item in results[:2]))
+        self.assertFalse(results[2]["measurementComplete"])
+        self.assertIn("Generated Windows AOT fixture is missing", results[2]["measurementError"])
+        self.assertNotIn("testExitCode", results[2])
+
+    def test_current_phase_aot_is_copied_to_executable_directory_and_hashed(self):
+        build = self.root / "out"
+        fixture = build / control.WINDOWS_AOT_FIXTURE
+        fixture.parent.mkdir(parents=True)
+        previous = None
+        for data in (b"baseline AOT", b"custom phase AOT"):
+            fixture.write_bytes(data)
+            result = control.stage_windows_aot_fixture(build)
+            self.assertEqual((build / "aot.so").read_bytes(), data)
+            self.assertEqual(result["source"], str(fixture.resolve()))
+            self.assertEqual(result["destination"], str((build / "aot.so").resolve()))
+            self.assertEqual(result["sha256"], control.digest(fixture))
+            self.assertEqual(result["sizeBytes"], len(data))
+            self.assertTrue(result["verified"])
+            if previous:
+                self.assertNotEqual(previous, result["sha256"])
+            previous = result["sha256"]
+        fixture.write_bytes(b"")
+        with self.assertRaisesRegex(ValueError, "missing or empty"):
+            control.stage_windows_aot_fixture(build)
+
+    def test_runtime_bundle_preserves_phase_bytes_dependencies_and_refuses_overwrite(self):
+        source = self.root / "source"
+        build = source / "engine/src/out/host_release"
+        output = self.root / "evidence/baseline"
+        output.mkdir(parents=True)
+        payload = {
+            "args.gn": b'flutter_runtime_mode = "release"\n',
+            "icudtl.dat": b"ICU fixture bytes", "d3dcompiler_47.dll": b"D3D compiler bytes",
+            "vk_swiftshader.dll": b"SwiftShader bytes", "vk_swiftshader_icd.json": b"{}",
+            control.WINDOWS_AOT_FIXTURE: b"generated AOT fixture",
+            control.WINDOWS_KERNEL_FIXTURE: b"generated kernel fixture",
+            "gen/flutter/shell/platform/windows/_fl_fixture.cc": str(build).encode(),
+        }
+        payload.update({f"{spec['target']}.exe": (spec["target"] + " baseline").encode() for spec in control.TEST_TARGETS})
+        for relative, data in payload.items():
+            path = build / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        staged = control.stage_windows_aot_fixture(build)
+        proof = {"sourceCommit": self.target["engineSourceRevision"], "trackedSourceClean": True}
+        report = {
+            "phase": "baseline", "target": self.target, "sourceBeforeBuild": proof, "sourceAfterBuild": proof,
+            "measurementComplete": True, "allTestsPassed": False, "requiredTestsPassed": False,
+            "gnIdentity": {"flutter_runtime_mode": "release"}, "suites": [],
+        }
+        for spec in control.TEST_TARGETS:
+            report["suites"].append({"target": spec["target"], "executableSha256": control.digest(build / f"{spec['target']}.exe")})
+            (output / f"{spec['target']}.xml").write_text(fixture_xml(spec), encoding="utf-8")
+        report["suites"][-1]["aotFixture"] = staged
+        control.write_json(output / "measurement.json", report)
+        artifact = self.root / "runtime-baseline"
+        manifest = control.archive_runtime_bundle(source, output, artifact, report, control.TEST_TARGETS)
+        paths = {item["path"] for item in manifest["files"]}
+        self.assertTrue({f"runtime/{name}" for name in payload}.issubset(paths))
+        self.assertIn("evidence/measurement.json", paths)
+        self.assertEqual(manifest["tests"], list(control.TEST_TARGETS))
+        self.assertFalse(manifest["releaseApproval"])
+        self.assertFalse(manifest["allTestsPassed"])
+        with self.assertRaisesRegex(ValueError, "absolute and absent"):
+            control.restore_runtime_bundle(artifact)
+        # A later incremental phase must not replace the archived baseline bytes.
+        (build / "common_cpp_unittests.exe").write_bytes(b"custom phase replacement")
+        build.rename(build.with_name("later-phase"))
+        control.restore_runtime_bundle(artifact)
+        for relative, data in payload.items():
+            self.assertEqual((build / relative).read_bytes(), data)
+        self.assertEqual((build / "aot.so").read_bytes(), b"generated AOT fixture")
+        with (artifact / "native-test-runtime.zip").open("ab") as stream:
+            stream.write(b"unexpected bytes")
+        with self.assertRaisesRegex(ValueError, "hash or size"):
+            control.verify_runtime_bundle(artifact)
 
     def test_gn_identity_and_dart_snapshot_hash_are_checked(self):
         values = {

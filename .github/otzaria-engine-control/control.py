@@ -5,16 +5,20 @@ import hashlib
 import importlib.util
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
+import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+import zipfile
 
 
 ROOT = Path(__file__).resolve().parent
 SOURCE_REPOSITORY = "https://github.com/flutter/flutter.git"
 CUSTOM_REPOSITORY = "https://github.com/palmoni5/flutter.git"
+WINDOWS_AOT_FIXTURE = "gen/flutter/shell/platform/windows/assets/app_elf_snapshot.so"
+WINDOWS_KERNEL_FIXTURE = "gen/flutter/shell/platform/windows/assets/kernel_blob.bin"
 REVISION_FIELDS = (
     "frameworkRevision", "engineSourceRevision", "engineRevision",
     "engineArtifactRevision", "engineContentHash", "dartRevision",
@@ -46,6 +50,31 @@ def write_json(path, value):
 
 def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+
+
+def digest(path):
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def stage_windows_aot_fixture(build_dir):
+    """Match WindowsTestContext's executable-relative AOT path in release mode."""
+    build_dir = Path(build_dir)
+    source = build_dir / WINDOWS_AOT_FIXTURE
+    destination = build_dir / "aot.so"
+    if not source.is_file() or source.is_symlink() or source.stat().st_size == 0:
+        raise ValueError(f"Generated Windows AOT fixture is missing or empty: {source}")
+    if destination.is_symlink():
+        raise ValueError("The executable-relative AOT fixture must not be a symlink")
+    expected = digest(source)
+    shutil.copyfile(source, destination)
+    if digest(destination) != expected or destination.stat().st_size != source.stat().st_size:
+        raise ValueError("Staged Windows AOT fixture differs from the generated fixture")
+    return {
+        "source": str(source.resolve()), "sourceRelativePath": WINDOWS_AOT_FIXTURE,
+        "destination": str(destination.resolve()), "destinationRelativePath": "aot.so",
+        "sha256": expected, "sizeBytes": source.stat().st_size, "verified": True,
+    }
 
 
 def git(source, *args):
@@ -305,6 +334,11 @@ def collect_suites(source, output, report, runner=run_logged, targets=TEST_TARGE
             binary = build_dir / f"{name}.exe"
             if not binary.is_file():
                 raise RuntimeError(f"Native test executable is missing: {name}")
+            suite["executableSha256"] = digest(binary)
+            if name == "flutter_windows_unittests":
+                report["stage"] = "stage generated Windows AOT fixture"
+                write_json(output / "measurement.json", report)
+                suite["aotFixture"] = stage_windows_aot_fixture(build_dir)
             report["stage"] = f"run {name}"
             write_json(output / "measurement.json", report)
             xml = output / f"{name}.xml"
@@ -317,7 +351,171 @@ def collect_suites(source, output, report, runner=run_logged, targets=TEST_TARGE
     return report["suites"]
 
 
-def measure(source, output, target, phase="baseline"):
+def archive_runtime_bundle(source, output, destination, report, targets):
+    """Preserve the exact executables and assets before the next phase rebuilds them."""
+    build_dir = Path(source) / "engine/src/out/host_release"
+    destination = Path(destination)
+    destination.mkdir(parents=True, exist_ok=False)
+    required = {
+        "args.gn", "aot.so", "icudtl.dat", WINDOWS_AOT_FIXTURE, WINDOWS_KERNEL_FIXTURE,
+        *(f"{spec['target']}.exe" for spec in targets),
+    }
+    for relative in required:
+        path = build_dir / relative
+        if not path.is_file() or path.is_symlink() or not path.stat().st_size:
+            raise ValueError(f"Runtime replay dependency is missing or empty: {path}")
+    for suite in report["suites"]:
+        if digest(build_dir / f"{suite['target']}.exe") != suite.get("executableSha256"):
+            raise ValueError("A native executable changed after it was measured")
+    staged = next(suite for suite in report["suites"] if suite["target"] == "flutter_windows_unittests")["aotFixture"]
+    if digest(build_dir / "aot.so") != staged["sha256"] or digest(build_dir / WINDOWS_AOT_FIXTURE) != staged["sha256"]:
+        raise ValueError("The measured Windows AOT fixture changed before archiving")
+
+    runtime_files = {build_dir / relative for relative in required}
+    # Include dynamically loaded D3D/Vulkan libraries and their ICD manifests.
+    for pattern in ("*.dll", "*.dat", "*.bin", "*.json"):
+        runtime_files.update(path for path in build_dir.glob(pattern) if path.is_file())
+    # GetFixturesPath is compiled as an absolute path. Preserve the generated
+    # location sources as evidence, and keep the complete generated asset trees.
+    generated = build_dir / "gen"
+    for path in generated.rglob("*"):
+        if path.is_file() and ("assets" in path.relative_to(generated).parts or path.name.startswith("_fl_") and path.suffix == ".cc"):
+            runtime_files.add(path)
+    inventory = {f"runtime/{path.relative_to(build_dir).as_posix()}": path for path in runtime_files}
+    inventory.update({f"evidence/{path.relative_to(output).as_posix()}": path for path in Path(output).rglob("*") if path.is_file()})
+    for name in ("official-engine-stamp.json", "target.json", "source-before-sync.json", "source-after-sync.json"):
+        path = Path(output).parent / name
+        if path.is_file():
+            inventory[f"evidence/{name}"] = path
+
+    files = []
+    archive = destination / "native-test-runtime.zip"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
+        for relative, path in sorted(inventory.items()):
+            if path.is_symlink():
+                raise ValueError(f"Runtime files must not be symlinks: {path}")
+            files.append({"path": relative, "sizeBytes": path.stat().st_size, "sha256": digest(path)})
+            bundle.write(path, relative)
+    helper_files = []
+    for name in ("control.py", "target.json"):
+        path = destination / name
+        shutil.copyfile(ROOT / name, path)
+        helper_files.append({"path": name, "sizeBytes": path.stat().st_size, "sha256": digest(path)})
+    manifest = {
+        "schemaVersion": 1, "purpose": "native-test-runtime-replay", "phase": report["phase"],
+        "target": report["target"], "sourceCommit": report["sourceBeforeBuild"]["sourceCommit"],
+        "sourceBeforeBuild": report["sourceBeforeBuild"], "sourceAfterBuild": report["sourceAfterBuild"],
+        "workflowCommit": report.get("workflowCommit"), "workflowRun": report.get("workflowRun"),
+        "runnerImage": report.get("runnerImage"), "visualCppVersion": report.get("visualCppVersion"),
+        "windowsSdkVersion": report.get("windowsSdkVersion"), "gnIdentity": report["gnIdentity"],
+        "originalBuildDirectory": str(build_dir.resolve()), "platform": "windows-x64",
+        "restorePolicy": "Restore only into the absent originalBuildDirectory on a fresh Windows x64 runner; generated fixture paths are absolute.",
+        "tests": list(targets), "aotFixture": staged, "releaseApproval": False,
+        "measurementComplete": report["measurementComplete"],
+        "allTestsPassed": report["allTestsPassed"], "requiredTestsPassed": report["requiredTestsPassed"],
+        "archive": {"file": archive.name, "sizeBytes": archive.stat().st_size, "sha256": digest(archive)},
+        "files": files, "helperFiles": helper_files,
+        "rerunCommand": "python control.py rerun --runtime-bundle . --out <new-evidence-directory>",
+    }
+    write_json(destination / "runtime-manifest.json", manifest)
+    verify_runtime_bundle(destination)
+    return manifest
+
+
+def verify_runtime_bundle(directory):
+    directory = Path(directory)
+    manifest = read_json(directory / "runtime-manifest.json")
+    if manifest.get("schemaVersion") != 1 or manifest.get("purpose") != "native-test-runtime-replay" or manifest.get("releaseApproval") is not False:
+        raise ValueError("Expected an unapproved native test runtime bundle")
+    target = load_target(directory)
+    phase = manifest.get("phase")
+    expected_source = target["engineSourceRevision"] if phase == "baseline" else target["comparedCustomBuildCommit"]
+    if phase not in ("baseline", "custom") or manifest["target"] != target or manifest["sourceCommit"] != expected_source:
+        raise ValueError("Runtime bundle source identity differs from the pinned phase")
+    if manifest["sourceBeforeBuild"] != manifest["sourceAfterBuild"] or manifest["sourceBeforeBuild"]["sourceCommit"] != expected_source:
+        raise ValueError("Runtime bundle source changed during measurement")
+    archive_info = manifest["archive"]
+    if archive_info["file"] != "native-test-runtime.zip":
+        raise ValueError("Unexpected runtime archive filename")
+    archive = directory / archive_info["file"]
+    if archive.stat().st_size != archive_info["sizeBytes"] or digest(archive) != archive_info["sha256"]:
+        raise ValueError("Runtime archive hash or size differs from its manifest")
+    for item in manifest["helperFiles"]:
+        if item["path"] not in ("control.py", "target.json"):
+            raise ValueError("Unexpected runtime replay helper")
+        path = directory / item["path"]
+        if path.stat().st_size != item["sizeBytes"] or digest(path) != item["sha256"]:
+            raise ValueError("Runtime replay helper differs from the archived workflow")
+    expected = {}
+    for item in manifest["files"]:
+        relative = PurePosixPath(item["path"])
+        if relative.is_absolute() or ".." in relative.parts or "\\" in item["path"] or ":" in item["path"] or relative.parts[0] not in ("runtime", "evidence") or item["path"] in expected:
+            raise ValueError("Unsafe or duplicate runtime archive path")
+        expected[item["path"]] = item
+    with zipfile.ZipFile(archive) as bundle:
+        if len(bundle.namelist()) != len(expected) or set(bundle.namelist()) != set(expected):
+            raise ValueError("Runtime archive inventory differs from its manifest")
+        for name, item in expected.items():
+            with bundle.open(name) as stream:
+                actual = hashlib.file_digest(stream, "sha256").hexdigest()
+            if bundle.getinfo(name).file_size != item["sizeBytes"] or actual != item["sha256"]:
+                raise ValueError(f"Runtime archive member differs from its manifest: {name}")
+    return manifest
+
+
+def restore_runtime_bundle(directory):
+    manifest = verify_runtime_bundle(directory)
+    destination = Path(manifest["originalBuildDirectory"])
+    if not destination.is_absolute() or destination.exists():
+        raise ValueError("Runtime replay requires the original build directory to be absolute and absent")
+    destination.mkdir(parents=True, exist_ok=False)
+    archive = Path(directory) / manifest["archive"]["file"]
+    with zipfile.ZipFile(archive) as bundle:
+        for item in manifest["files"]:
+            relative = PurePosixPath(item["path"])
+            if relative.parts[0] != "runtime":
+                continue
+            path = destination.joinpath(*relative.parts[1:])
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with bundle.open(item["path"]) as source, path.open("xb") as output:
+                shutil.copyfileobj(source, output)
+            if digest(path) != item["sha256"]:
+                raise ValueError(f"Restored runtime file differs from the manifest: {path}")
+    return manifest
+
+
+def rerun_runtime_bundle(directory, output):
+    if sys.platform != "win32" or os.environ.get("PROCESSOR_ARCHITECTURE", "").lower() not in ("amd64", "x86_64"):
+        raise ValueError("Native runtime replay requires a Windows x64 runner")
+    manifest = restore_runtime_bundle(directory)
+    output.mkdir(parents=True, exist_ok=False)
+    build_dir = Path(manifest["originalBuildDirectory"])
+    report = {
+        "schemaVersion": 1, "purpose": "native-runtime-remeasurement", "phase": manifest["phase"],
+        "target": manifest["target"], "recordedBuild": manifest,
+        "suites": [], "releaseApproval": False,
+        "workflowCommit": os.environ.get("GITHUB_SHA"), "workflowRunId": os.environ.get("GITHUB_RUN_ID"),
+    }
+    for spec in manifest["tests"]:
+        name = spec["target"]
+        suite = {"target": name, "filter": spec["filter"], "measurementComplete": False}
+        report["suites"].append(suite)
+        try:
+            xml = output / f"{name}.xml"
+            suite["testExitCode"] = run_logged([build_dir / f"{name}.exe", f"--gtest_filter={spec['filter']}", f"--gtest_output=xml:{xml.resolve()}"], output / f"{name}.log", build_dir)
+            suite.update(inspect_gtest(xml, suite["testExitCode"], spec))
+        except (OSError, ValueError, RuntimeError, ET.ParseError) as error:
+            suite["measurementError"] = str(error)
+        write_json(output / "measurement.json", report)
+    report["measurementComplete"] = len(report["suites"]) == 3 and all(item["measurementComplete"] for item in report["suites"])
+    report["allTestsPassed"] = report["measurementComplete"] and all(item["allTestsPassed"] for item in report["suites"])
+    report["requiredTestsPassed"] = report["measurementComplete"] and all(item["requiredTestsPassed"] for item in report["suites"])
+    report["failureNames"] = sorted({item["test"] for suite in report["suites"] for item in suite.get("failures", [])})
+    write_json(output / "measurement.json", report)
+    return 0 if report["measurementComplete"] else 1
+
+
+def measure(source, output, target, phase="baseline", runtime_output=None):
     output.mkdir(parents=True, exist_ok=True)
     report = {
         "schemaVersion": 1, "purpose": target["purpose"], "target": target,
@@ -365,6 +563,14 @@ def measure(source, output, target, phase="baseline"):
     report["failureNames"] = sorted({item["test"] for suite in report["suites"] for item in suite.get("failures", [])})
     report["requiredTestsPassed"] = report["measurementComplete"] and all(suite["requiredTestsPassed"] for suite in report["suites"])
     write_json(output / "measurement.json", report)
+    runtime_saved = runtime_output is None
+    if runtime_output is not None:
+        try:
+            archive_runtime_bundle(source, output, runtime_output, report, targets)
+            runtime_saved = True
+        except (OSError, ValueError, RuntimeError, KeyError, zipfile.BadZipFile) as error:
+            report["runtimeArchiveError"] = str(error)
+            write_json(output / "measurement.json", report)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as stream:
@@ -372,7 +578,7 @@ def measure(source, output, target, phase="baseline"):
             for name in report["failureNames"]:
                 stream.write(f"- Failed assertion: `{name}`\n")
     print(json.dumps({key: report[key] for key in ("outcome", "measurementComplete", "allTestsPassed", "releaseApproval")}))
-    return 0 if report["measurementComplete"] else 1
+    return 0 if report["measurementComplete"] and runtime_saved else 1
 
 
 def compare_measurements(output):
@@ -393,11 +599,17 @@ def compare_measurements(output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("validate", "source", "stamp", "measure", "custom"))
+    parser.add_argument("command", choices=("validate", "source", "stamp", "measure", "custom", "rerun"))
     parser.add_argument("--source", type=Path)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--runtime-out", type=Path)
+    parser.add_argument("--runtime-bundle", type=Path)
     parser.add_argument("--dependencies", action="store_true")
     args = parser.parse_args()
+    if args.command == "rerun":
+        if args.runtime_bundle is None or args.out is None:
+            parser.error("rerun requires --runtime-bundle and --out")
+        return rerun_runtime_bundle(args.runtime_bundle, args.out)
     target = load_target()
     if args.command == "validate":
         print(json.dumps(target))
@@ -406,7 +618,7 @@ def main():
     elif args.command == "stamp":
         check_stamp(read_json(args.out), target)
     elif args.command == "measure":
-        return measure(args.source, args.out, target)
+        return measure(args.source, args.out, target, runtime_output=args.runtime_out)
     else:
         try:
             transition_to_custom(args.source, args.out, target)
@@ -418,7 +630,7 @@ def main():
             })
             print(str(error), file=sys.stderr)
             return 1
-        code = measure(args.source, args.out, target, phase="custom")
+        code = measure(args.source, args.out, target, phase="custom", runtime_output=args.runtime_out)
         if (args.out.parent / "baseline/measurement.json").is_file():
             compare_measurements(args.out.parent)
         return code
