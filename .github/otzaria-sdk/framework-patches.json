@@ -139,11 +139,11 @@
       "file": "patches/006-otzaria-ticker-mode-o1-listeners.patch",
       "sha256": "fd26317e9fa100c78c0a0c70a2f52a725011bc47075d62a3927734d46ba3f060",
       "kind": "custom-follow-up",
-      "pullRequest": null,
-      "upstreamHeadRevision": null,
+      "pullRequest": "https://github.com/flutter/flutter/pull/198004",
+      "upstreamHeadRevision": "b466ecff9fbc6591e8ef8d67fffb7062c0bf6158",
       "upstreamBaseRevision": "2bd9b1e9cd539a394241a9447c888324de00d9bb",
-      "upstreamState": "custom-follow-up",
-      "upstreamDraft": null,
+      "upstreamState": "open",
+      "upstreamDraft": true,
       "upstreamMerged": false,
       "appliedCommit": "a385e76e1ead5fc1c47f05bed7630e2166e2cc20",
       "appliedCommitUrl": "https://github.com/palmoni5/flutter/commit/a385e76e1ead5fc1c47f05bed7630e2166e2cc20",
@@ -167,7 +167,8 @@
           "16000": 50,
           "32000": 95
         }
-      }
+      },
+      "upstreamIssue": "https://github.com/flutter/flutter/issues/198003"
     }
   ],
   "files": [
