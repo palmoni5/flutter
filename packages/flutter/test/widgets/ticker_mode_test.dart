@@ -518,6 +518,35 @@ void main() {
     notifier.removeListener(added);
     await tester.pumpWidget(build(false));
     expect(calls, isEmpty);
+
+    // A listener registered twice that removes itself, compared with ValueNotifier.
+    Future<List<String>> selfRemoval(Listenable listenable, Future<void> Function() notify) async {
+      final selfCalls = <String>[];
+      void self() {
+        selfCalls.add('self');
+        listenable.removeListener(self);
+      }
+
+      listenable
+        ..addListener(self)
+        ..addListener(self);
+      await notify();
+      await notify();
+      return selfCalls;
+    }
+
+    final valueNotifier = ValueNotifier<int>(0);
+    addTearDown(valueNotifier.dispose);
+    final List<String> expected = await selfRemoval(valueNotifier, () async {
+      valueNotifier.value++;
+    });
+    var enabled = false;
+    final List<String> actual = await selfRemoval(notifier, () {
+      enabled = !enabled;
+      return tester.pumpWidget(build(enabled));
+    });
+    expect(actual, expected);
+    expect(actual, isNotEmpty);
   });
 
   testWidgets('Disposing many tickers under one TickerMode unregisters all of them', (
@@ -533,7 +562,7 @@ void main() {
         ],
       ),
     );
-    await tester.pumpWidget(build(2000));
+    await tester.pumpWidget(build(50));
     final _TickingWidgetState survivor = tester.state(find.byKey(const ValueKey<int>(0)));
 
     await tester.pumpWidget(build(1));

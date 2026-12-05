@@ -601,7 +601,9 @@ class _ConstantValueListenable<T> implements ValueListenable<T> {
 /// seconds. Listeners are kept in an insertion-ordered map instead, so adding
 /// and removing one is constant time.
 class _TickerModeNotifier<T> implements ValueListenable<T> {
-  _TickerModeNotifier(this._value);
+  _TickerModeNotifier(this._value) {
+    assert(debugMaybeDispatchCreated('widgets', '_TickerModeNotifier', this));
+  }
 
   // Each listener maps to the number of times it is registered.
   final Map<VoidCallback, int> _listeners = <VoidCallback, int>{};
@@ -639,6 +641,7 @@ class _TickerModeNotifier<T> implements ValueListenable<T> {
 
   void dispose() {
     assert(!_debugDisposed, 'A $runtimeType was disposed more than once.');
+    assert(debugMaybeDispatchDisposed(this));
     assert(() {
       _debugDisposed = true;
       return true;
@@ -646,6 +649,7 @@ class _TickerModeNotifier<T> implements ValueListenable<T> {
     _listeners.clear();
   }
 
+  @pragma('vm:notify-debugger-on-exception')
   void _notifyListeners() {
     if (_listeners.isEmpty) {
       return;
