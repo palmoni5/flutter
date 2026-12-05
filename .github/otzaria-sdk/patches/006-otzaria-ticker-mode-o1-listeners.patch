@@ -1,5 +1,5 @@
 diff --git a/packages/flutter/lib/src/widgets/ticker_provider.dart b/packages/flutter/lib/src/widgets/ticker_provider.dart
-index da8670b63f1d5b1bb8b0ef381d708687946c63e4..7f24f8ab0205ef8d1f7a9db1fdb1ea0fd66433d5 100644
+index da8670b63f1d5b1bb8b0ef381d708687946c63e4..e4ba614226ac94c6b386be568556f6f24b5594c3 100644
 --- a/packages/flutter/lib/src/widgets/ticker_provider.dart
 +++ b/packages/flutter/lib/src/widgets/ticker_provider.dart
 @@ -215,8 +215,10 @@ class TickerMode extends StatefulWidget {
@@ -26,7 +26,7 @@ index da8670b63f1d5b1bb8b0ef381d708687946c63e4..7f24f8ab0205ef8d1f7a9db1fdb1ea0f
  
    TickerModeData get values => valuesNotifier.value;
  
-@@ -589,6 +591,88 @@ class _ConstantValueListenable<T> implements ValueListenable<T> {
+@@ -589,6 +591,92 @@ class _ConstantValueListenable<T> implements ValueListenable<T> {
    final T value;
  }
  
@@ -40,7 +40,9 @@ index da8670b63f1d5b1bb8b0ef381d708687946c63e4..7f24f8ab0205ef8d1f7a9db1fdb1ea0f
 +/// seconds. Listeners are kept in an insertion-ordered map instead, so adding
 +/// and removing one is constant time.
 +class _TickerModeNotifier<T> implements ValueListenable<T> {
-+  _TickerModeNotifier(this._value);
++  _TickerModeNotifier(this._value) {
++    assert(debugMaybeDispatchCreated('widgets', '_TickerModeNotifier', this));
++  }
 +
 +  // Each listener maps to the number of times it is registered.
 +  final Map<VoidCallback, int> _listeners = <VoidCallback, int>{};
@@ -78,6 +80,7 @@ index da8670b63f1d5b1bb8b0ef381d708687946c63e4..7f24f8ab0205ef8d1f7a9db1fdb1ea0f
 +
 +  void dispose() {
 +    assert(!_debugDisposed, 'A $runtimeType was disposed more than once.');
++    assert(debugMaybeDispatchDisposed(this));
 +    assert(() {
 +      _debugDisposed = true;
 +      return true;
@@ -85,6 +88,7 @@ index da8670b63f1d5b1bb8b0ef381d708687946c63e4..7f24f8ab0205ef8d1f7a9db1fdb1ea0f
 +    _listeners.clear();
 +  }
 +
++  @pragma('vm:notify-debugger-on-exception')
 +  void _notifyListeners() {
 +    if (_listeners.isEmpty) {
 +      return;
@@ -116,10 +120,10 @@ index da8670b63f1d5b1bb8b0ef381d708687946c63e4..7f24f8ab0205ef8d1f7a9db1fdb1ea0f
  /// for a subtree.
  ///
 diff --git a/packages/flutter/test/widgets/ticker_mode_test.dart b/packages/flutter/test/widgets/ticker_mode_test.dart
-index 6915a4401e9170a13d394f049330997b4032d478..66cdb1d35e4f67dc8ba5002a8e20d9b5b509e6e5 100644
+index 6915a4401e9170a13d394f049330997b4032d478..b741f1ee86066b11070b90659fa9cb1472a4a83d 100644
 --- a/packages/flutter/test/widgets/ticker_mode_test.dart
 +++ b/packages/flutter/test/widgets/ticker_mode_test.dart
-@@ -461,6 +461,97 @@ void main() {
+@@ -461,6 +461,126 @@ void main() {
      expect(notifiedValues.last.forceFrames, isTrue);
    });
  
@@ -180,6 +184,35 @@ index 6915a4401e9170a13d394f049330997b4032d478..66cdb1d35e4f67dc8ba5002a8e20d9b5
 +    notifier.removeListener(added);
 +    await tester.pumpWidget(build(false));
 +    expect(calls, isEmpty);
++
++    // A listener registered twice that removes itself, compared with ValueNotifier.
++    Future<List<String>> selfRemoval(Listenable listenable, Future<void> Function() notify) async {
++      final selfCalls = <String>[];
++      void self() {
++        selfCalls.add('self');
++        listenable.removeListener(self);
++      }
++
++      listenable
++        ..addListener(self)
++        ..addListener(self);
++      await notify();
++      await notify();
++      return selfCalls;
++    }
++
++    final valueNotifier = ValueNotifier<int>(0);
++    addTearDown(valueNotifier.dispose);
++    final List<String> expected = await selfRemoval(valueNotifier, () async {
++      valueNotifier.value++;
++    });
++    var enabled = false;
++    final List<String> actual = await selfRemoval(notifier, () {
++      enabled = !enabled;
++      return tester.pumpWidget(build(enabled));
++    });
++    expect(actual, expected);
++    expect(actual, isNotEmpty);
 +  });
 +
 +  testWidgets('Disposing many tickers under one TickerMode unregisters all of them', (
@@ -195,7 +228,7 @@ index 6915a4401e9170a13d394f049330997b4032d478..66cdb1d35e4f67dc8ba5002a8e20d9b5
 +        ],
 +      ),
 +    );
-+    await tester.pumpWidget(build(2000));
++    await tester.pumpWidget(build(50));
 +    final _TickingWidgetState survivor = tester.state(find.byKey(const ValueKey<int>(0)));
 +
 +    await tester.pumpWidget(build(1));

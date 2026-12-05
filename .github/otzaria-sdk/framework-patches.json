@@ -12,7 +12,7 @@
     "engineContentHash": "51379e6df48ea8ee7205623b90fe66491cad8df3",
     "dartSdkVersion": "3.14.0"
   },
-  "frameworkSourceCommit": "5cecef557e5d7e96d77ea91165647877c38b3575",
+  "frameworkSourceCommit": "a385e76e1ead5fc1c47f05bed7630e2166e2cc20",
   "versionPolicy": "Identify this customized SDK by its full commit SHA. The Flutter tool derives a prerelease version from commits after the 3.50.1 tag; that derived string is not an official Flutter release.",
   "nativeEnginePolicy": "Native engine sources, DEPS, and bin/internal/engine.version are identical to the official base. Any custom Windows engine artifact must be packaged and validated separately.",
   "patches": [
@@ -137,7 +137,7 @@
     {
       "order": 6,
       "file": "patches/006-otzaria-ticker-mode-o1-listeners.patch",
-      "sha256": "4b899deea31363c3a8fc7d385b755e7b210adb1208dbcd06e27ac7d57f654a71",
+      "sha256": "fd26317e9fa100c78c0a0c70a2f52a725011bc47075d62a3927734d46ba3f060",
       "kind": "custom-follow-up",
       "pullRequest": null,
       "upstreamHeadRevision": null,
@@ -145,8 +145,8 @@
       "upstreamState": "custom-follow-up",
       "upstreamDraft": null,
       "upstreamMerged": false,
-      "appliedCommit": "5cecef557e5d7e96d77ea91165647877c38b3575",
-      "appliedCommitUrl": "https://github.com/palmoni5/flutter/commit/5cecef557e5d7e96d77ea91165647877c38b3575",
+      "appliedCommit": "a385e76e1ead5fc1c47f05bed7630e2166e2cc20",
+      "appliedCommitUrl": "https://github.com/palmoni5/flutter/commit/a385e76e1ead5fc1c47f05bed7630e2166e2cc20",
       "paths": [
         "packages/flutter/lib/src/widgets/ticker_provider.dart",
         "packages/flutter/test/widgets/ticker_mode_test.dart"
@@ -154,6 +154,7 @@
       "adaptation": "Additional fix separate from the upstream PRs, also prepared for upstream on flutter/flutter master (identical ticker_provider.dart). Back the private TickerMode notifiers with an insertion-ordered map of listener to registration count, so unmounting N tickers under one TickerMode is O(N) instead of O(N^2). Dispatch keeps ChangeNotifier semantics. No public API change.",
       "sequentialApplyCheck": "passed --whitespace=error-all",
       "regressionsAdded": 2,
+      "leakTracking": "debugMaybeDispatchCreated/Disposed",
       "performanceResult": {
         "scenario": "Unmount N AnimatedOpacity widgets under one TickerMode (flutter test, debug JIT)",
         "beforeMs": {
@@ -203,8 +204,8 @@
     {
       "path": "packages/flutter/lib/src/widgets/ticker_provider.dart",
       "baseGitBlob": "da8670b63f1d5b1bb8b0ef381d708687946c63e4",
-      "patchedGitBlob": "7f24f8ab0205ef8d1f7a9db1fdb1ea0fd66433d5",
-      "sha256": "c124c606d5a2fc39ccfd22e2a9565781857b30c9283135596a6d15829afe7660"
+      "patchedGitBlob": "e4ba614226ac94c6b386be568556f6f24b5594c3",
+      "sha256": "1cd368693da32dfb199fd429bb62658e50db2e239b699a138be06fa7662093c2"
     },
     {
       "path": "packages/flutter/test/rendering/paragraph_test.dart",
@@ -227,8 +228,8 @@
     {
       "path": "packages/flutter/test/widgets/ticker_mode_test.dart",
       "baseGitBlob": "6915a4401e9170a13d394f049330997b4032d478",
-      "patchedGitBlob": "66cdb1d35e4f67dc8ba5002a8e20d9b5b509e6e5",
-      "sha256": "c1f035770a514407d346af5e609e48032028f2d0f4fa6612509feec24f97f3dd"
+      "patchedGitBlob": "b741f1ee86066b11070b90659fa9cb1472a4a83d",
+      "sha256": "6dcfb0256ba4eaab25de90c0dbba64b6b2caa1d2b3380f585f85a9cae1408fb4"
     }
   ],
   "requiredFrameworkTests": {
@@ -267,8 +268,8 @@
       "status": "The fourth patch deliberately preserves this path. This source composition does not claim to fix general RTL ordering with selectable WidgetSpan text."
     }
   ],
-  "frameworkSourceCommitUrl": "https://github.com/palmoni5/flutter/commit/5cecef557e5d7e96d77ea91165647877c38b3575",
-  "frameworkSourceTree": "fa7aa1a59363cfa5d862da8f36ea1ccb055bbfd0",
+  "frameworkSourceCommitUrl": "https://github.com/palmoni5/flutter/commit/a385e76e1ead5fc1c47f05bed7630e2166e2cc20",
+  "frameworkSourceTree": "f1f686599689d29f7670b1bd8f01813c5aa39aa9",
   "localValidation": {
     "frameworkSourceCommit": "2bd9b1e9cd539a394241a9447c888324de00d9bb",
     "sourceEquivalence": "The remote source tree is identical to the locally tested source tree; every tested framework source SHA256 matches the final file manifest.",
@@ -332,7 +333,7 @@
       }
     },
     "tickerModeFollowUp": {
-      "frameworkSourceCommit": "5cecef557e5d7e96d77ea91165647877c38b3575",
+      "frameworkSourceCommit": "a385e76e1ead5fc1c47f05bed7630e2166e2cc20",
       "newCases": 2,
       "tickerTests": {
         "files": [
@@ -361,5 +362,5 @@
       "reason": "App hangs of 8-42 s in ChangeNotifier.removeListener/_removeAt while unmounting a large subtree (Otzaria #5994, #6725)."
     }
   },
-  "patchReplayTree": "fa7aa1a59363cfa5d862da8f36ea1ccb055bbfd0"
+  "patchReplayTree": "f1f686599689d29f7670b1bd8f01813c5aa39aa9"
 }
