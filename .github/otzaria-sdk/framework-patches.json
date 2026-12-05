@@ -12,7 +12,7 @@
     "engineContentHash": "51379e6df48ea8ee7205623b90fe66491cad8df3",
     "dartSdkVersion": "3.14.0"
   },
-  "frameworkSourceCommit": "2bd9b1e9cd539a394241a9447c888324de00d9bb",
+  "frameworkSourceCommit": "5cecef557e5d7e96d77ea91165647877c38b3575",
   "versionPolicy": "Identify this customized SDK by its full commit SHA. The Flutter tool derives a prerelease version from commits after the 3.50.1 tag; that derived string is not an official Flutter release.",
   "nativeEnginePolicy": "Native engine sources, DEPS, and bin/internal/engine.version are identical to the official base. Any custom Windows engine artifact must be packaged and validated separately.",
   "patches": [
@@ -133,6 +133,40 @@
           "failed": 0
         }
       }
+    },
+    {
+      "order": 6,
+      "file": "patches/006-otzaria-ticker-mode-o1-listeners.patch",
+      "sha256": "4b899deea31363c3a8fc7d385b755e7b210adb1208dbcd06e27ac7d57f654a71",
+      "kind": "custom-follow-up",
+      "pullRequest": null,
+      "upstreamHeadRevision": null,
+      "upstreamBaseRevision": "2bd9b1e9cd539a394241a9447c888324de00d9bb",
+      "upstreamState": "custom-follow-up",
+      "upstreamDraft": null,
+      "upstreamMerged": false,
+      "appliedCommit": "5cecef557e5d7e96d77ea91165647877c38b3575",
+      "appliedCommitUrl": "https://github.com/palmoni5/flutter/commit/5cecef557e5d7e96d77ea91165647877c38b3575",
+      "paths": [
+        "packages/flutter/lib/src/widgets/ticker_provider.dart",
+        "packages/flutter/test/widgets/ticker_mode_test.dart"
+      ],
+      "adaptation": "Additional fix separate from the upstream PRs, also prepared for upstream on flutter/flutter master (identical ticker_provider.dart). Back the private TickerMode notifiers with an insertion-ordered map of listener to registration count, so unmounting N tickers under one TickerMode is O(N) instead of O(N^2). Dispatch keeps ChangeNotifier semantics. No public API change.",
+      "sequentialApplyCheck": "passed --whitespace=error-all",
+      "regressionsAdded": 2,
+      "performanceResult": {
+        "scenario": "Unmount N AnimatedOpacity widgets under one TickerMode (flutter test, debug JIT)",
+        "beforeMs": {
+          "8000": 109,
+          "16000": 262,
+          "32000": 1171
+        },
+        "afterMs": {
+          "8000": 62,
+          "16000": 50,
+          "32000": 95
+        }
+      }
     }
   ],
   "files": [
@@ -167,6 +201,12 @@
       "sha256": "339e1c4691d8d237c440e0172220e07843b3df0dd18399d4d42aeabcc9d34726"
     },
     {
+      "path": "packages/flutter/lib/src/widgets/ticker_provider.dart",
+      "baseGitBlob": "da8670b63f1d5b1bb8b0ef381d708687946c63e4",
+      "patchedGitBlob": "7f24f8ab0205ef8d1f7a9db1fdb1ea0fd66433d5",
+      "sha256": "c124c606d5a2fc39ccfd22e2a9565781857b30c9283135596a6d15829afe7660"
+    },
+    {
       "path": "packages/flutter/test/rendering/paragraph_test.dart",
       "baseGitBlob": "5b0d034e0be2e76ea298ef659d9db049c679bcd2",
       "patchedGitBlob": "fb7850dafe493df8774da30d07c7a936ee55eb32",
@@ -183,6 +223,12 @@
       "baseGitBlob": "0b092acd8b0740977f486a4c42acf254673f6e2b",
       "patchedGitBlob": "f7ea7e1a07ed8a437148376f39e9b8cca67d48e2",
       "sha256": "aa0309ce58f3f3f67503c0b49f81b8b7e3321eb1dc0330a8467408ffedbe15cc"
+    },
+    {
+      "path": "packages/flutter/test/widgets/ticker_mode_test.dart",
+      "baseGitBlob": "6915a4401e9170a13d394f049330997b4032d478",
+      "patchedGitBlob": "66cdb1d35e4f67dc8ba5002a8e20d9b5b509e6e5",
+      "sha256": "c1f035770a514407d346af5e609e48032028f2d0f4fa6612509feec24f97f3dd"
     }
   ],
   "requiredFrameworkTests": {
@@ -195,12 +241,13 @@
       "test/rendering/paragraph_test.dart",
       "test/widgets/selectable_region_test.dart",
       "test/widgets/rich_text_test.dart",
-      "test/widgets/text_test.dart"
+      "test/widgets/text_test.dart",
+      "test/widgets/ticker_mode_test.dart"
     ],
     "environment": {
       "CI": "true"
     },
-    "reason": "Exercise complete affected selection, RichText, RenderParagraph, and Text test files; test output and exact tested commit are recorded separately."
+    "reason": "Exercise complete affected selection, RichText, RenderParagraph, Text and TickerMode test files; test output and exact tested commit are recorded separately."
   },
   "applicationIntegration": {
     "richTextSubclassContract": "A subclass that overrides createRenderObject must initialize the paragraph with the registrar chosen by inherited RichText behavior, not the raw ancestor registrar. The patched private RichText element registers a single group; paragraph and WidgetSpan selectables must join that same group.",
@@ -220,8 +267,8 @@
       "status": "The fourth patch deliberately preserves this path. This source composition does not claim to fix general RTL ordering with selectable WidgetSpan text."
     }
   ],
-  "frameworkSourceCommitUrl": "https://github.com/palmoni5/flutter/commit/2bd9b1e9cd539a394241a9447c888324de00d9bb",
-  "frameworkSourceTree": "2c6be9b85410a74ce063d2d0f97d95b00ba286ff",
+  "frameworkSourceCommitUrl": "https://github.com/palmoni5/flutter/commit/5cecef557e5d7e96d77ea91165647877c38b3575",
+  "frameworkSourceTree": "fa7aa1a59363cfa5d862da8f36ea1ccb055bbfd0",
   "localValidation": {
     "frameworkSourceCommit": "2bd9b1e9cd539a394241a9447c888324de00d9bb",
     "sourceEquivalence": "The remote source tree is identical to the locally tested source tree; every tested framework source SHA256 matches the final file manifest.",
@@ -283,7 +330,36 @@
         "before": "Existing HTML partial-selection test failed after scroll and HTML append.",
         "after": "The same unchanged test passes, and all 10 cases in widget_span_paragraph_selection_test.dart pass."
       }
+    },
+    "tickerModeFollowUp": {
+      "frameworkSourceCommit": "5cecef557e5d7e96d77ea91165647877c38b3575",
+      "newCases": 2,
+      "tickerTests": {
+        "files": [
+          "test/widgets/ticker_mode_test.dart",
+          "test/widgets/ticker_provider_test.dart"
+        ],
+        "passed": 32,
+        "failed": 0
+      },
+      "relatedSuites": {
+        "files": [
+          "test/widgets/overlay_test.dart",
+          "test/widgets/routes_test.dart",
+          "test/widgets/visibility_test.dart",
+          "test/widgets/implicit_animations_test.dart",
+          "test/widgets/heroes_test.dart",
+          "test/material/tabs_test.dart",
+          "test/widgets/navigator_test.dart",
+          "test/widgets/semantics_keep_alive_offstage_test.dart",
+          "test/animation"
+        ],
+        "passed": 679,
+        "skipped": 1,
+        "failed": 0
+      },
+      "reason": "App hangs of 8-42 s in ChangeNotifier.removeListener/_removeAt while unmounting a large subtree (Otzaria #5994, #6725)."
     }
   },
-  "patchReplayTree": "2c6be9b85410a74ce063d2d0f97d95b00ba286ff"
+  "patchReplayTree": "fa7aa1a59363cfa5d862da8f36ea1ccb055bbfd0"
 }

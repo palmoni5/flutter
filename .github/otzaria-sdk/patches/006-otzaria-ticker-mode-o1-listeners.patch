@@ -1,0 +1,219 @@
+diff --git a/packages/flutter/lib/src/widgets/ticker_provider.dart b/packages/flutter/lib/src/widgets/ticker_provider.dart
+index da8670b63f1d5b1bb8b0ef381d708687946c63e4..7f24f8ab0205ef8d1f7a9db1fdb1ea0fd66433d5 100644
+--- a/packages/flutter/lib/src/widgets/ticker_provider.dart
++++ b/packages/flutter/lib/src/widgets/ticker_provider.dart
+@@ -215,8 +215,10 @@ class TickerMode extends StatefulWidget {
+ class _TickerModeState extends State<TickerMode> {
+   bool _ancestorTickerMode = TickerModeData.fallback.enabled;
+   bool _ancestorForceFrames = TickerModeData.fallback.forceFrames;
+-  final ValueNotifier<bool> _effectiveMode = ValueNotifier<bool>(TickerModeData.fallback.enabled);
+-  final ValueNotifier<TickerModeData> _effectiveValues = ValueNotifier<TickerModeData>(
++  final _TickerModeNotifier<bool> _effectiveMode = _TickerModeNotifier<bool>(
++    TickerModeData.fallback.enabled,
++  );
++  final _TickerModeNotifier<TickerModeData> _effectiveValues = _TickerModeNotifier<TickerModeData>(
+     TickerModeData.fallback,
+   );
+ 
+@@ -287,8 +289,8 @@ class _EffectiveTickerMode extends InheritedWidget {
+ 
+   final bool enabled;
+   final bool forceFrames;
+-  final ValueNotifier<bool> notifier;
+-  final ValueNotifier<TickerModeData> valuesNotifier;
++  final _TickerModeNotifier<bool> notifier;
++  final _TickerModeNotifier<TickerModeData> valuesNotifier;
+ 
+   TickerModeData get values => valuesNotifier.value;
+ 
+@@ -589,6 +591,88 @@ class _ConstantValueListenable<T> implements ValueListenable<T> {
+   final T value;
+ }
+ 
++/// The listenable behind [TickerMode.getValuesNotifier] and
++/// [TickerMode.getNotifier].
++///
++/// Every ticker in the subtree of a [TickerMode] registers a listener here, and
++/// unmounting that subtree removes all of them. [ChangeNotifier.removeListener]
++/// is linear in the number of listeners, which makes that quadratic: disposing
++/// tens of thousands of tickers under one [TickerMode] blocks the frame for
++/// seconds. Listeners are kept in an insertion-ordered map instead, so adding
++/// and removing one is constant time.
++class _TickerModeNotifier<T> implements ValueListenable<T> {
++  _TickerModeNotifier(this._value);
++
++  // Each listener maps to the number of times it is registered.
++  final Map<VoidCallback, int> _listeners = <VoidCallback, int>{};
++  bool _debugDisposed = false;
++
++  @override
++  T get value => _value;
++  T _value;
++  set value(T newValue) {
++    if (_value == newValue) {
++      return;
++    }
++    _value = newValue;
++    _notifyListeners();
++  }
++
++  @override
++  void addListener(VoidCallback listener) {
++    assert(!_debugDisposed, 'A $runtimeType was used after being disposed.');
++    _listeners.update(listener, (int count) => count + 1, ifAbsent: () => 1);
++  }
++
++  @override
++  void removeListener(VoidCallback listener) {
++    final int? count = _listeners[listener];
++    if (count == null) {
++      return;
++    }
++    if (count == 1) {
++      _listeners.remove(listener);
++    } else {
++      _listeners[listener] = count - 1;
++    }
++  }
++
++  void dispose() {
++    assert(!_debugDisposed, 'A $runtimeType was disposed more than once.');
++    assert(() {
++      _debugDisposed = true;
++      return true;
++    }());
++    _listeners.clear();
++  }
++
++  void _notifyListeners() {
++    if (_listeners.isEmpty) {
++      return;
++    }
++    // Like ChangeNotifier: listeners added during this pass are not called,
++    // and a listener removed by an earlier one is skipped.
++    final List<VoidCallback> listeners = _listeners.keys.toList(growable: false);
++    for (final listener in listeners) {
++      final int registrations = _listeners[listener] ?? 0;
++      for (var i = 0; i < registrations; i++) {
++        try {
++          listener();
++        } catch (exception, stack) {
++          FlutterError.reportError(
++            FlutterErrorDetails(
++              exception: exception,
++              stack: stack,
++              library: 'widgets library',
++              context: ErrorDescription('while dispatching notifications for $runtimeType'),
++            ),
++          );
++        }
++      }
++    }
++  }
++}
++
+ /// Immutable compound values that describe the effective ticker behavior
+ /// for a subtree.
+ ///
+diff --git a/packages/flutter/test/widgets/ticker_mode_test.dart b/packages/flutter/test/widgets/ticker_mode_test.dart
+index 6915a4401e9170a13d394f049330997b4032d478..66cdb1d35e4f67dc8ba5002a8e20d9b5b509e6e5 100644
+--- a/packages/flutter/test/widgets/ticker_mode_test.dart
++++ b/packages/flutter/test/widgets/ticker_mode_test.dart
+@@ -461,6 +461,97 @@ void main() {
+     expect(notifiedValues.last.forceFrames, isTrue);
+   });
+ 
++  testWidgets('TickerMode.getValuesNotifier keeps ChangeNotifier listener semantics', (
++    WidgetTester tester,
++  ) async {
++    late ValueListenable<TickerModeData> notifier;
++    Widget build(bool enabled) => TickerMode(
++      enabled: enabled,
++      child: Builder(
++        builder: (BuildContext context) {
++          notifier = TickerMode.getValuesNotifier(context);
++          return Container();
++        },
++      ),
++    );
++    await tester.pumpWidget(build(true));
++
++    final calls = <String>[];
++    void twice() => calls.add('twice');
++    void removed() => calls.add('removed');
++    void added() => calls.add('added');
++    void remover() {
++      calls.add('remover');
++      notifier.removeListener(removed);
++      notifier.addListener(added);
++    }
++
++    void thrower() {
++      calls.add('thrower');
++      throw StateError('listener failure');
++    }
++
++    void last() => calls.add('last');
++
++    notifier.addListener(twice);
++    notifier.addListener(twice);
++    notifier.addListener(remover);
++    notifier.addListener(removed);
++    notifier.addListener(thrower);
++    notifier.addListener(last);
++
++    await tester.pumpWidget(build(false));
++    expect(tester.takeException(), isStateError);
++    expect(calls, <String>['twice', 'twice', 'remover', 'thrower', 'last']);
++
++    calls.clear();
++    notifier.removeListener(twice);
++    notifier.removeListener(remover);
++    notifier.removeListener(thrower);
++    await tester.pumpWidget(build(true));
++    expect(calls, <String>['twice', 'last', 'added']);
++
++    calls.clear();
++    notifier.removeListener(twice);
++    notifier.removeListener(twice);
++    notifier.removeListener(last);
++    notifier.removeListener(added);
++    await tester.pumpWidget(build(false));
++    expect(calls, isEmpty);
++  });
++
++  testWidgets('Disposing many tickers under one TickerMode unregisters all of them', (
++    WidgetTester tester,
++  ) async {
++    var ticks = 0;
++    Widget build(int count, {bool enabled = true}) => TickerMode(
++      enabled: enabled,
++      child: Column(
++        children: <Widget>[
++          for (var i = 0; i < count; i++)
++            _TickingWidget(key: ValueKey<int>(i), onTick: i == 0 ? () => ticks++ : null),
++        ],
++      ),
++    );
++    await tester.pumpWidget(build(2000));
++    final _TickingWidgetState survivor = tester.state(find.byKey(const ValueKey<int>(0)));
++
++    await tester.pumpWidget(build(1));
++    expect(find.byType(_TickingWidget), findsOneWidget);
++    expect(tester.state(find.byKey(const ValueKey<int>(0))), same(survivor));
++
++    await tester.pumpWidget(build(1, enabled: false));
++    expect(survivor.ticker.muted, isTrue);
++    ticks = 0;
++    await tester.pump(const Duration(milliseconds: 16));
++    expect(ticks, 0);
++
++    await tester.pumpWidget(build(1));
++    expect(survivor.ticker.muted, isFalse);
++    await tester.pump(const Duration(milliseconds: 16));
++    expect(ticks, greaterThan(0));
++  });
++
+   test('TickerModeData equality works correctly', () {
+     const TickerModeData data1 = TickerModeData.fallback;
+     const TickerModeData data2 = TickerModeData.fallback;

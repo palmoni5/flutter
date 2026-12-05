@@ -22,6 +22,7 @@ REQUIRED_TEST_FILES = {
     "test/widgets/selectable_region_test.dart",
     "test/widgets/rich_text_test.dart",
     "test/widgets/text_test.dart",
+    "test/widgets/ticker_mode_test.dart",
 }
 WINDOWS_CHECKOUT_CONFIG = {
     "core.autocrlf": "false",
@@ -167,7 +168,7 @@ def test_framework(root, output, evidence):
     if command[:2] != ["../../bin/flutter", "test"] or "--reporter=json" not in command:
         raise ValueError("Expected the complete, machine-readable Flutter framework test command")
     if set(command[2:]) != REQUIRED_TEST_FILES | {"--concurrency=2", "--reporter=json"}:
-        raise ValueError("The SDK gate must run all four affected framework files without test filters")
+        raise ValueError("The SDK gate must run every affected framework file without test filters")
     evidence["sdkVersion"] = sdk_version(root, evidence)
     require_pristine_source(root, output, "bootstrap")
     flutter(root, "pub", "get", "--enforce-lockfile")
