@@ -66,6 +66,7 @@ void AccessibilityBridge::CommitUpdates() {
       // later update fail as well.
       pending_semantics_node_updates_.clear();
       pending_semantics_custom_action_updates_.clear();
+      RemoveDelegatesOfDestroyedNodes();
       assert(false);
       return;
     }
@@ -115,6 +116,7 @@ void AccessibilityBridge::CommitUpdates() {
 
   if (!success) {
     FML_LOG(ERROR) << "Failed to update ui::AXTree, error: " << tree_->error();
+    RemoveDelegatesOfDestroyedNodes();
     return;
   }
   // Handles accessibility events as the result of the semantics update.
@@ -191,6 +193,18 @@ void AccessibilityBridge::OnNodeDeleted(ui::AXTree* tree,
   BASE_DCHECK(node_id != ui::AXNode::kInvalidAXID);
   if (id_wrapper_map_.find(node_id) != id_wrapper_map_.end()) {
     id_wrapper_map_.erase(node_id);
+  }
+}
+
+void AccessibilityBridge::RemoveDelegatesOfDestroyedNodes() {
+  // A delegate whose node is no longer the one in the tree points to freed
+  // memory. Only the pointer values are compared here.
+  for (auto iter = id_wrapper_map_.begin(); iter != id_wrapper_map_.end();) {
+    if (tree_->GetFromId(iter->first) != iter->second->GetAXNode()) {
+      iter = id_wrapper_map_.erase(iter);
+    } else {
+      ++iter;
+    }
   }
 }
 

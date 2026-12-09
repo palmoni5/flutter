@@ -262,6 +262,32 @@
         "engine/src/flutter/shell/platform/windows/flutter_platform_node_delegate_windows.cc"
       ],
       "url": "https://github.com/flutter/flutter/pull/198220"
+    },
+    {
+      "file": "patches/flutter/100-a11y-drop-stale-delegates-198221.patch",
+      "pr": 198221,
+      "title": "Drop delegates of nodes destroyed by a rejected accessibility update",
+      "headRevision": "5607b29844e4da3e66bfff49cb8d3014cf6c9b51",
+      "semanticRevisions": [
+        "5607b29844e4da3e66bfff49cb8d3014cf6c9b51"
+      ],
+      "upstreamStatus": "open",
+      "draft": true,
+      "selection": "Full native PR delta, rebased onto the reparenting fix because both change the failure paths of CommitUpdates.",
+      "dependsOn": [
+        "patches/flutter/010-a11y-reparent-195448.patch"
+      ],
+      "requiredTests": [
+        "AccessibilityBridgeTest.RejectedUpdateDropsDelegatesOfDestroyedNodes"
+      ],
+      "order": 10,
+      "sha256": "67ecdb92da80c1284820808b61a1451199896a36100067c261b5d6f6c54e105b",
+      "paths": [
+        "engine/src/flutter/shell/platform/common/accessibility_bridge.cc",
+        "engine/src/flutter/shell/platform/common/accessibility_bridge.h",
+        "engine/src/flutter/shell/platform/common/accessibility_bridge_unittests.cc"
+      ],
+      "url": "https://github.com/flutter/flutter/pull/198221"
     }
   ],
   "skia": [
@@ -294,8 +320,8 @@
         "baseSha256": "988e7ef2bc261aad3cf4e6cca3e55479328f2001e370ad380364c92f0d476f59",
         "frameworkTagGitBlob": "e4cda5b14add1633293df632d95ab525c20bdba3",
         "frameworkTagMatchesEngineBase": true,
-        "patchedGitBlob": "8d207cee98953699cb279d21e2fa925106a63624",
-        "patchedSha256": "425369edad7affcc7fb4619df26727dd9561413f8f48034906861311a4b4d6bc"
+        "patchedGitBlob": "33400025a00f990652936d67d6329f73885866cb",
+        "patchedSha256": "ded22e0659ea3d4acd5529e6913ce2be5ca3a7371918c24926f11a749146e5fd"
       },
       {
         "path": "engine/src/flutter/shell/platform/common/accessibility_bridge.h",
@@ -303,8 +329,8 @@
         "baseSha256": "3b4937fa3f76c4baa5ff706e92a641fe11bd842f587cd5b54c1aeb8cb7d9d399",
         "frameworkTagGitBlob": "334eb26aef7efc698fadde889a72312545e437e6",
         "frameworkTagMatchesEngineBase": true,
-        "patchedGitBlob": "b406a0ccf777e971468b434f9e1505b5efff2e31",
-        "patchedSha256": "8814dbd2c48c28d43ea37d958b1490e5344c9082b520c9448d0e02c40a7e75fa"
+        "patchedGitBlob": "a2a6516db610b2383cee83ed23dfdf41cf1930f9",
+        "patchedSha256": "f1c85c62c193b1c78d2956d97b7f319fbd882a5056d52b5babcfb71de675b4cf"
       },
       {
         "path": "engine/src/flutter/shell/platform/common/accessibility_bridge_unittests.cc",
@@ -312,8 +338,8 @@
         "baseSha256": "e912b539ef6bb2975340b7d3781ca1e8ffbe2b9de25f5aac9799807c6a881400",
         "frameworkTagGitBlob": "b47ddd3623d6e23b5468312f3c10c1310aa5fbbc",
         "frameworkTagMatchesEngineBase": true,
-        "patchedGitBlob": "5ee32cbf8f74dc7f78cb8c0b6f4c4fab54ca5290",
-        "patchedSha256": "316fd966c8a6965a5071f4efc169d467f549b208b04254a110c30fedfe47868f"
+        "patchedGitBlob": "3ac802cb108ecf3428527704626ab7d478fddd01",
+        "patchedSha256": "be92ec2b742c4b9cd255b01135d00ce8304bfd3442ae44da39ce1ea442103171"
       },
       {
         "path": "engine/src/flutter/shell/platform/common/flutter_platform_node_delegate.cc",
@@ -527,7 +553,7 @@
     "sequentialPatchApplication": "passed",
     "whitespacePolicy": "error-all",
     "requiredRegressionDeclarations": "passed",
-    "requiredRegressionDeclarationCount": 23,
+    "requiredRegressionDeclarationCount": 24,
     "nativeCompilation": "not-run",
     "nativeTests": "not-run",
     "runtimeTests": "not-run",
@@ -542,7 +568,8 @@
         "AccessibilityBridgeTest.CanReparentNodeInsideReparentedSubtree",
         "AccessibilityBridgeTest.CopiesSemanticsFlags",
         "AccessibilityBridgeTest.AppliesUpdatesAfterRejectedUpdate",
-        "AccessibilityBridgeTest.IgnoresNodeWithoutParentWhenCheckingReparenting"
+        "AccessibilityBridgeTest.IgnoresNodeWithoutParentWhenCheckingReparenting",
+        "AccessibilityBridgeTest.RejectedUpdateDropsDelegatesOfDestroyedNodes"
       ]
     },
     {
@@ -595,6 +622,7 @@
     "UIA visible ranges and selection across long multilingual text and native accessibility subtree reparenting.",
     "Concurrent image decode/upload and animated presentation plus Otzaria PDF and native multi-view stress on representative Windows GPUs.",
     "Skia RTL style-span correctness and long styled-paragraph layout behavior.",
-    "UIA hit testing (Narrator or Inspect) after a rejected semantics update that leaves a placeholder child, and child navigation after a child is removed."
+    "UIA hit testing (Narrator or Inspect) after a rejected semantics update that leaves a placeholder child, and child navigation after a child is removed.",
+    "UIA clients holding an element whose node was destroyed by a rejected semantics update (the element must report as unavailable, not crash)."
   ]
 }

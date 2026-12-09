@@ -49,7 +49,7 @@ class ConfigurationTests(unittest.TestCase):
     def test_pinned_target_and_exact_patch_queue(self):
         target, manifest = config.load_config(self.root)
         self.assertEqual(target["flutterVersion"], "3.50.1")
-        self.assertEqual(len(config.patch_hashes(manifest)), 10)
+        self.assertEqual(len(config.patch_hashes(manifest)), 11)
 
     def test_unverified_sdk_cannot_start_build(self):
         self.mutate("target.json", lambda d: d.update(engineSourceRevision=None))
