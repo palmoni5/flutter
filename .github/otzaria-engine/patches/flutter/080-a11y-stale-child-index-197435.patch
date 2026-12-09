@@ -1,0 +1,63 @@
+diff --git a/engine/src/flutter/shell/platform/common/flutter_platform_node_delegate.cc b/engine/src/flutter/shell/platform/common/flutter_platform_node_delegate.cc
+index 9e4e8a4..dc615c2 100644
+--- a/engine/src/flutter/shell/platform/common/flutter_platform_node_delegate.cc
++++ b/engine/src/flutter/shell/platform/common/flutter_platform_node_delegate.cc
+@@ -87,8 +87,12 @@ int FlutterPlatformNodeDelegate::GetChildCount() const {
+ gfx::NativeViewAccessible FlutterPlatformNodeDelegate::ChildAtIndex(int index) {
+   auto bridge_ptr = bridge_.lock();
+   BASE_DCHECK(bridge_ptr);
+-  AccessibilityNodeId child = ax_node_->GetUnignoredChildAtIndex(index)->id();
+-  return bridge_ptr->GetNativeAccessibleFromId(child);
++  const ui::AXNode* child = ax_node_->GetUnignoredChildAtIndex(index);
++  if (!child) {
++    // An accessibility client can still hold an index from an older tree.
++    return nullptr;
++  }
++  return bridge_ptr->GetNativeAccessibleFromId(child->id());
+ }
+ 
+ gfx::Rect FlutterPlatformNodeDelegate::GetBoundsRect(
+diff --git a/engine/src/flutter/shell/platform/windows/accessibility_bridge_windows_unittests.cc b/engine/src/flutter/shell/platform/windows/accessibility_bridge_windows_unittests.cc
+index ee6eb6c..143dd73 100644
+--- a/engine/src/flutter/shell/platform/windows/accessibility_bridge_windows_unittests.cc
++++ b/engine/src/flutter/shell/platform/windows/accessibility_bridge_windows_unittests.cc
+@@ -262,6 +262,39 @@ TEST(AccessibilityBridgeWindows, GetParent) {
+             node1_delegate->GetParent());
+ }
+ 
++TEST(AccessibilityBridgeWindows, ChildLookupAfterSemanticsChildRemoval) {
++  auto engine = GetTestEngine();
++  FlutterWindowsViewSpy view{
++      engine.get(), std::make_unique<NiceMock<MockWindowBindingHandler>>()};
++  EngineModifier modifier{engine.get()};
++  modifier.SetImplicitView(&view);
++  view.OnUpdateSemanticsEnabled(true);
++
++  auto bridge = view.accessibility_bridge().lock();
++  PopulateAXTree(bridge);
++  auto root = bridge->GetFlutterPlatformNodeDelegateFromID(0).lock();
++  ASSERT_NE(root, nullptr);
++  ASSERT_EQ(root->GetChildCount(), 2);
++  ASSERT_NE(root->ChildAtIndex(1), nullptr);
++
++  FlutterSemanticsFlags flags{};
++  FlutterSemanticsNode2 update{sizeof(FlutterSemanticsNode2), 0};
++  int32_t children[] = {1};
++  update.flags2 = &flags;
++  update.child_count = 1;
++  update.children_in_traversal_order = children;
++  update.children_in_hit_test_order = children;
++  bridge->AddFlutterSemanticsNodeUpdate(update);
++  bridge->CommitUpdates();
++
++  ASSERT_EQ(root->GetChildCount(), 1);
++  auto remaining = bridge->GetFlutterPlatformNodeDelegateFromID(1).lock();
++  ASSERT_NE(remaining, nullptr);
++  ASSERT_NE(remaining->GetNativeViewAccessible(), nullptr);
++  EXPECT_EQ(root->ChildAtIndex(0), remaining->GetNativeViewAccessible());
++  EXPECT_EQ(root->ChildAtIndex(1), nullptr);
++}
++
+ TEST(AccessibilityBridgeWindows, GetParentOnRootRetunsNullptr) {
+   auto engine = GetTestEngine();
+   FlutterWindowsViewSpy view{

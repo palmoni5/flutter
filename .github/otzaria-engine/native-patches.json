@@ -213,6 +213,55 @@
         "engine/src/flutter/shell/platform/windows/egl/manager_unittests.cc"
       ],
       "url": "https://github.com/flutter/flutter/pull/196991"
+    },
+    {
+      "file": "patches/flutter/080-a11y-stale-child-index-197435.patch",
+      "pr": 197435,
+      "title": "Return null for a stale accessibility child index",
+      "headRevision": "3f4fce0e3f8ddd17d710816be53232f475052bde",
+      "mergeRevision": "68922506a1baad5b85c1cbb24dd68b2dd3701249",
+      "semanticRevisions": [
+        "3bcd86680cb82658cc65af3ce486d4dc29f16709"
+      ],
+      "upstreamStatus": "merged",
+      "draft": false,
+      "selection": "Final merged PR delta; the exact 3.50.1 engine base lacks this fix.",
+      "dependsOn": [],
+      "requiredTests": [
+        "AccessibilityBridgeWindows.ChildLookupAfterSemanticsChildRemoval"
+      ],
+      "order": 8,
+      "sha256": "2e2a64271edc635b028dd4ac806d3357d56eabcd5f1b04fdf247eacd5013b6f1",
+      "paths": [
+        "engine/src/flutter/shell/platform/common/flutter_platform_node_delegate.cc",
+        "engine/src/flutter/shell/platform/windows/accessibility_bridge_windows_unittests.cc"
+      ],
+      "url": "https://github.com/flutter/flutter/pull/197435"
+    },
+    {
+      "file": "patches/flutter/090-a11y-hittest-missing-delegate-198220.patch",
+      "pr": 198220,
+      "title": "Skip children without a platform node delegate in the Windows hit test",
+      "headRevision": "ab3596699f187e69b6606eba32a2d9980327c3d6",
+      "semanticRevisions": [
+        "ab3596699f187e69b6606eba32a2d9980327c3d6"
+      ],
+      "upstreamStatus": "open",
+      "draft": true,
+      "selection": "Full native PR delta, applied after the stale child index backport.",
+      "dependsOn": [
+        "patches/flutter/080-a11y-stale-child-index-197435.patch"
+      ],
+      "requiredTests": [
+        "AccessibilityBridgeWindows.HitTestSyncSkipsChildWithoutDelegate"
+      ],
+      "order": 9,
+      "sha256": "4821863d7a39f0f0b54c5f67281cdb0c191f9b958cbaa95ff12d0a5246cd9987",
+      "paths": [
+        "engine/src/flutter/shell/platform/windows/accessibility_bridge_windows_unittests.cc",
+        "engine/src/flutter/shell/platform/windows/flutter_platform_node_delegate_windows.cc"
+      ],
+      "url": "https://github.com/flutter/flutter/pull/198220"
     }
   ],
   "skia": [
@@ -267,6 +316,24 @@
         "patchedSha256": "316fd966c8a6965a5071f4efc169d467f549b208b04254a110c30fedfe47868f"
       },
       {
+        "path": "engine/src/flutter/shell/platform/common/flutter_platform_node_delegate.cc",
+        "baseGitBlob": "9e4e8a4a2b1114626e40552432a19fb6c321e5b8",
+        "baseSha256": "af6f7390f97e37ced0d0c42843ba6f5b33ad65b7ac6604dae5b7afeecbd3de8d",
+        "frameworkTagGitBlob": "9e4e8a4a2b1114626e40552432a19fb6c321e5b8",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "dc615c2cd2014285b60b019b601ec3b1e38bc69b",
+        "patchedSha256": "0a634ec1e25a142252307056cb1557c627759469207bce68947d4a71e4d9ea50"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/windows/accessibility_bridge_windows_unittests.cc",
+        "baseGitBlob": "ee6eb6cf0e36fdc085f2ce061910ef15b750abb0",
+        "baseSha256": "294e58b93edfa6134e4442d904d57e7277c9cfba1fff3e5fecfbd354aebac20d",
+        "frameworkTagGitBlob": "ee6eb6cf0e36fdc085f2ce061910ef15b750abb0",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "9a597722d24885b40a89a1764281ecf8174511a7",
+        "patchedSha256": "9b1830b52f8ab1548a5b1db9908d25dfe73a2947b03804b249a3da4c711afdc3"
+      },
+      {
         "path": "engine/src/flutter/shell/platform/windows/egl/manager.cc",
         "baseGitBlob": "2833b9a4fe623a0ba6201c56e57b5134373a7c3e",
         "baseSha256": "559637bbee1634d1f1136b11b0d5ef4f8c3ed57be23b7dd6e671eac7211ac928",
@@ -292,6 +359,15 @@
         "frameworkTagMatchesEngineBase": true,
         "patchedGitBlob": "0cfeebe444a9d6565ab9298fa53f82c59bde99cc",
         "patchedSha256": "d16d45c2f9c4e6ce36b551d2c5d8227cba8e688f7fc2daf6cc9c2f464817f6e2"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/windows/flutter_platform_node_delegate_windows.cc",
+        "baseGitBlob": "a548d70c10d1fe3a9b68c3c3674dd567397f3501",
+        "baseSha256": "ad22c9d27900b81da4239a9195dd3e5248e5410bb1fc01d886524c77de579f5d",
+        "frameworkTagGitBlob": "a548d70c10d1fe3a9b68c3c3674dd567397f3501",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "851e64389642ccf6e719ad0116341e9705ec9e1c",
+        "patchedSha256": "98dd235c9706dbb0140af0502814701ce5c368764e1418c92adb589d78d0c65e"
       },
       {
         "path": "engine/src/flutter/shell/platform/windows/keyboard_key_embedder_handler.cc",
@@ -451,7 +527,7 @@
     "sequentialPatchApplication": "passed",
     "whitespacePolicy": "error-all",
     "requiredRegressionDeclarations": "passed",
-    "requiredRegressionDeclarationCount": 21,
+    "requiredRegressionDeclarationCount": 23,
     "nativeCompilation": "not-run",
     "nativeTests": "not-run",
     "runtimeTests": "not-run",
@@ -483,7 +559,7 @@
     {
       "gn": "//flutter/shell/platform/windows:flutter_windows_unittests",
       "binary": "flutter_windows_unittests.exe",
-      "filter": "KeyboardTest.*:KeyboardKeyEmbedderHandlerTest.*:EGLManagerTest.*",
+      "filter": "KeyboardTest.*:KeyboardKeyEmbedderHandlerTest.*:EGLManagerTest.*:AccessibilityBridgeWindows.*",
       "requiredTests": [
         "KeyboardTest.ShiftRightWithExtendedBitIsReleasedByRegularKeyUp",
         "KeyboardTest.ShiftWithZeroScanCodeIsReleasedByRegularKeyUp",
@@ -497,7 +573,9 @@
         "KeyboardKeyEmbedderHandlerTest.NumpadAndDedicatedArrowsStayDistinct",
         "KeyboardKeyEmbedderHandlerTest.NumpadRecoversAfterMissedRelease",
         "KeyboardKeyEmbedderHandlerTest.NumpadOperatorsKeepTheirLogicalKeys",
-        "EGLManagerTest.EnablesMultithreadProtection"
+        "EGLManagerTest.EnablesMultithreadProtection",
+        "AccessibilityBridgeWindows.ChildLookupAfterSemanticsChildRemoval",
+        "AccessibilityBridgeWindows.HitTestSyncSkipsChildWithoutDelegate"
       ]
     }
   ],
@@ -516,6 +594,7 @@
     "Keypad navigation and digits with NumLock on/off, Shift, dedicated arrows, and missed key releases.",
     "UIA visible ranges and selection across long multilingual text and native accessibility subtree reparenting.",
     "Concurrent image decode/upload and animated presentation plus Otzaria PDF and native multi-view stress on representative Windows GPUs.",
-    "Skia RTL style-span correctness and long styled-paragraph layout behavior."
+    "Skia RTL style-span correctness and long styled-paragraph layout behavior.",
+    "UIA hit testing (Narrator or Inspect) after a rejected semantics update that leaves a placeholder child, and child navigation after a child is removed."
   ]
 }
