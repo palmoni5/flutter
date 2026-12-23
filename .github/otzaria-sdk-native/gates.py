@@ -11,9 +11,9 @@ ROOT = Path(__file__).resolve().parent
 ENGINE_INFRA = ROOT.parent / "otzaria-engine"
 FRAMEWORK = "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626"
 ENGINE = "4d35714800b9266b6693a58e1225ecd7e9e45ed7"
-CUSTOM = "eebeb072a742554c4ebce4ae09158455578afa7b"
-NATIVE_TREE = "e21fbee5bea32f7d795af57a2369d44efa52d86f"
-COMPILED_CONTENT = "ecb4256ac52e7073bbf8d0ee0819c9973c73d72c"
+CUSTOM = "6d5933cd65030228e234b9cae389bf6c4eaf071e"
+NATIVE_TREE = "d853b66a1ed36307431215f20f7601848cb6e84b"
+COMPILED_CONTENT = "494f14a1179a5f47df171505853830661a09226b"
 
 
 def load_module(name, path):
@@ -48,7 +48,7 @@ def validate_policy(policy):
             and policy.get("releaseApproval") is False, "Only an unapproved test candidate may be assembled")
     require(policy.get("frameworkRevision") == FRAMEWORK and policy.get("compatibilityEngineVersion") == ENGINE
             and policy.get("customEngineSourceCommit") == CUSTOM, "The framework, engine compatibility or native source pin differs")
-    require(policy.get("sdkRunId") == 46756710289 and policy.get("engineRunId") == 46742979921,
+    require(policy.get("sdkRunId") == 46756710289 and policy.get("engineRunId") == 51327872948,
             "Use the exact completed SDK and native build runs")
     for kind in ("runtime", "control"):
         spec = policy.get(kind, {})

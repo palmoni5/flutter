@@ -6,32 +6,32 @@
   "releaseApproval": false,
   "frameworkRevision": "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626",
   "compatibilityEngineVersion": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
-  "customEngineSourceCommit": "eebeb072a742554c4ebce4ae09158455578afa7b",
+  "customEngineSourceCommit": "6d5933cd65030228e234b9cae389bf6c4eaf071e",
   "sdkRunId": 46756710289,
-  "engineRunId": 46742979921,
+  "engineRunId": 51327872948,
   "runtime": {
-    "runId": 46764047660,
-    "workflowCommit": "6d0bad720e83a01daf2ad64257ef7911b011779b",
+    "runId": 51340671350,
+    "workflowCommit": "3d9bcf27597e2e613641c53cbb05f749eecd92d9",
     "artifacts": {
       "x64": {
-        "id": 15547899835,
+        "id": 17665438433,
         "name": "otzaria-engine-diagnostic-runtime-x64",
-        "sha256": "856615400813635d03e8e465ea8876b369fd089fc8526a82cabe8c1611820e93"
+        "sha256": "58573386bc109e46e58b6da9d5129f81452ff71a450891a46ea75bc5e3b90d6d"
       },
       "arm64": {
-        "id": 15550721387,
+        "id": 17666476700,
         "name": "otzaria-engine-diagnostic-runtime-arm64",
-        "sha256": "7b462e779ffe75ac8f9d95022f200cced9cf3c792960a6d27a85e0df6bc282bd"
+        "sha256": "55e2071305edc4cd142170a9dc54f6c3fc054dc4f1ed61119e1689ae4623d303"
       }
     }
   },
   "control": {
-    "runId": 46776549666,
-    "workflowCommit": "a84ad2f3118bc572c58b2324d6d6dbe9df88077a",
+    "runId": 51344107217,
+    "workflowCommit": "06be97bc876f61a26117c9b125ac327fc55b50f6",
     "artifact": {
-      "id": 15590566810,
+      "id": 17671366687,
       "name": "otzaria-baseline-and-custom-native-x64",
-      "sha256": "45b5d59b000ece6daa70b3a0e835da8a204913bc56b905d0b8fabbfe8f680041"
+      "sha256": "ca48f3f73084ae393a57557048aaf72641c393f1320e09974f401461f8eceede"
     },
     "jobName": "Measure baseline then custom x64 (no release gate)"
   },
@@ -40,37 +40,37 @@
       "test": "AXPlatformNodeTextProviderTest.ITextProviderRangeFromChildMultipleChildren",
       "baselineSignature": "c344a2e94af721929d3df5ac046fc967a16218a35e5115f317cf360ccd53731f",
       "customSignature": "bc152c71f58a51bab91aa86e7cf2f542ff8806f509e6cb8c411cc757f9101b14",
-      "assessment": "Reviewed the complete baseline and custom assertion details and XML from run 46776549666 attempt 2. Both GetText results omit the same U+FFFC object replacement character before ok.; expected and actual strings and all failure details are identical except source line 354 versus 409. This is the only failure in each phase, with identical recorded compiler, Windows SDK, runner image and test filters. All 21 required custom regressions passed, including all six KeyboardTest cases after the generated AOT fixture was staged. This is a measured shared baseline failure, not proof of its causal origin; retain it as a failure and permit this test candidate only. The original release gate and releaseApproval=false remain unchanged."
+      "assessment": "Reviewed the complete baseline and custom assertion details and XML from run 51344107217. Both GetText results omit the same U+FFFC object replacement character before ok.; expected and actual strings and all failure details are identical except source line 354 versus 409, and both signatures match the ones reviewed for the previous engine. This is the only failure in each phase, with identical recorded compiler, Windows SDK, runner image and test filters. All 26 required custom regressions passed, including the AccessibilityBridgeWindows cases, which need the dummy project AOT data staged in release mode. This is a measured shared baseline failure, not proof of its causal origin; retain it as a failure and permit this test candidate only. The original release gate and releaseApproval=false remain unchanged."
     }
   ],
   "architectures": {
     "x64": {
       "sdkArtifact": {
-        "id": 15543954776,
+        "id": 17663186126,
         "name": "otzaria-sdk-windows-x64",
-        "sha256": "0f1a216a5ef1ef6a28a468287411dd34b31208bbbf3ac97c555570e9d7320dae"
+        "sha256": "b45513fc473f4427ff5fb20ceed06bc5dddea137339f9ab79484b75d85ff6ea5"
       },
-      "sdkZipSha256": "9c04228d1bbbe34dea0773ce2f09e1ed02adbd15507fa05493da895690667a5d",
+      "sdkZipSha256": "39e2e0e2ae2a541aabd3952bac21f94b422a5ba37767875997818935aceeafec",
       "engineArtifact": {
-        "id": 15544901163,
+        "id": 17663479978,
         "name": "otzaria-complete-windows-x64",
-        "sha256": "50450d16a6559360f5433bb77e33ced4231b6a89cbe518c2ebb3392ac8609fa8"
+        "sha256": "87a89d96b8dce74f9ac0822f822b2ace99c251a8e6a492d23b7cf37c41ae73fb"
       },
-      "engineZipSha256": "185450e137292db5e65ebdd934b07213e2bc413f218b2475d0c6157974b6050f"
+      "engineZipSha256": "8b7ec29fc36677039ce0e1155c6f1f03b43e21f9476be0bbe85fc2a584fc6a7f"
     },
     "arm64": {
       "sdkArtifact": {
-        "id": 15543964829,
+        "id": 17662467529,
         "name": "otzaria-sdk-windows-arm64",
-        "sha256": "28dd81e64f824fd2a8f037adc80b36fe3474493c606b7f6433e8a644530271c9"
+        "sha256": "2032c5b54d182e6f7d067363bd0482186df4d0419ae50a0e9f7a65a41e068187"
       },
-      "sdkZipSha256": "7e60b2b3501d39ef47087a13c77bdd083f917f620ee06b81436e5e3e70f92ce9",
+      "sdkZipSha256": "c01b72753c15635f2bdc223132603409df4e137077b9411e85b11181e24005dc",
       "engineArtifact": {
-        "id": 15544239216,
+        "id": 17665448714,
         "name": "otzaria-complete-windows-arm64",
-        "sha256": "48835269b22bbd70c656dd0a73942df09058ab3def23fb0b04e595d5e11c4f6d"
+        "sha256": "361cb8724e235f0b0395a058d073131bf6e1a7087e2feafe0b4e77c7d7679954"
       },
-      "engineZipSha256": "557289ae18b0d791d33b3a7cf51888a7df10604e44683732602a34c88240a601"
+      "engineZipSha256": "2d058751b5162b05fd77eb065048b1a07da2c0d581bf2fbf1f41762b9425e006"
     }
   }
 }
