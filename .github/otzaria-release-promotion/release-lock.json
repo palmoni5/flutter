@@ -2,30 +2,30 @@
   "schemaVersion": 1,
   "repository": "palmoni5/flutter",
   "repositoryId": 1400676540,
-  "workflowBranch": "otzaria-release/windows-20261202",
+  "workflowBranch": "otzaria-release/windows-3.50.4",
   "requiredActor": "palmoni5",
-  "frameworkRevision": "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626",
-  "compatibilityEngineVersion": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
-  "customEngineSourceCommit": "eebeb072a742554c4ebce4ae09158455578afa7b",
-  "customCompiledEngineContentHash": "ecb4256ac52e7073bbf8d0ee0819c9973c73d72c",
-  "authorizationSha256": "019f7c3acb23f8df4b78554d8b33a6cd1081ba9535d87bfa354544bf63d9e07b",
+  "frameworkRevision": "932459a9197a33892760885025edb4db8835c8f8",
+  "compatibilityEngineVersion": "9cd60c2018612c4602571f959abc20236181c996",
+  "customEngineSourceCommit": "4ca13354db3c3077408524535fcc8e00410ed2e6",
+  "customCompiledEngineContentHash": "2525d2db4629005f7bc07f89f97568ed80d27dbc",
+  "authorizationSha256": "5ed40568f88cee9029efa09cd6c49f8c3c487d56b4c5916dc3f1d5c76f5481f9",
   "releases": {
     "sdk": {
-      "id": 466242975,
-      "tagName": "otzaria-3.50.1-sdk.1",
-      "name": "Otzaria Flutter 3.50.1 — Windows SDK with custom engine 1",
-      "targetBranch": "otzaria-sdk/3.50.1-20261201",
-      "targetCommit": "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626",
+      "id": 504631466,
+      "tagName": "otzaria-3.50.4-sdk.1",
+      "name": "Otzaria Flutter 3.50.4 — Windows SDK with custom engine 1",
+      "targetBranch": "otzaria-sdk/3.50.4",
+      "targetCommit": "932459a9197a33892760885025edb4db8835c8f8",
       "author": "palmoni5",
       "draft": true,
       "prerelease": false
     },
     "native": {
-      "id": 466241934,
-      "tagName": "otzaria-3.50.1-native.1",
-      "name": "Otzaria Flutter 3.50.1 — custom Windows engine 1",
-      "targetBranch": "otzaria-engine/windows-20261201",
-      "targetCommit": "eebeb072a742554c4ebce4ae09158455578afa7b",
+      "id": 504631476,
+      "tagName": "otzaria-3.50.4-native.1",
+      "name": "Otzaria Flutter 3.50.4 — custom Windows engine 1",
+      "targetBranch": "otzaria-engine/windows-3.50.4",
+      "targetCommit": "4ca13354db3c3077408524535fcc8e00410ed2e6",
       "author": "palmoni5",
       "draft": true,
       "prerelease": false
@@ -33,189 +33,189 @@
   },
   "sources": {
     "sdk-x64": {
-      "runId": 46858131593,
+      "runId": 52858890680,
       "runAttempt": 1,
-      "headSha": "ee4f909a9966ce03bf82143bd741d135fa98bc34",
-      "headBranch": "otzaria-sdk-native/windows-20261202",
+      "headSha": "0c23bce7d56d7c351d4566c106e59995a0bd64a5",
+      "headBranch": "otzaria-sdk-native/windows-3.50.4",
       "workflowPath": ".github/workflows/otzaria-sdk-native-candidate.yml",
       "runConclusion": "success",
-      "jobId": 143380083272,
+      "jobId": 163635210054,
       "jobName": "Assemble test candidate (x64)",
       "jobConclusion": "success",
-      "artifactId": 15591029003,
+      "artifactId": 18284264205,
       "artifactName": "otzaria-sdk-native-test-candidate-windows-x64",
-      "artifactBytes": 765331450,
-      "artifactSha256": "d186b328f5d5585d71f1238218ec49262a21f0177369b0778c18fa3a1fbfdc5a"
+      "artifactBytes": 765506449,
+      "artifactSha256": "3a24f2100cf532e1ea493d1b8d21efb28f70f98b33f20e6427e90ac7894a31d2"
     },
     "sdk-evidence-x64": {
-      "runId": 46858131593,
+      "runId": 52858890680,
       "runAttempt": 1,
-      "headSha": "ee4f909a9966ce03bf82143bd741d135fa98bc34",
-      "headBranch": "otzaria-sdk-native/windows-20261202",
+      "headSha": "0c23bce7d56d7c351d4566c106e59995a0bd64a5",
+      "headBranch": "otzaria-sdk-native/windows-3.50.4",
       "workflowPath": ".github/workflows/otzaria-sdk-native-candidate.yml",
       "runConclusion": "success",
-      "jobId": 143380083272,
+      "jobId": 163635210054,
       "jobName": "Assemble test candidate (x64)",
       "jobConclusion": "success",
-      "artifactId": 15593010932,
+      "artifactId": 18285835918,
       "artifactName": "otzaria-sdk-native-candidate-evidence-x64",
-      "artifactBytes": 148173,
-      "artifactSha256": "1ffa2056cabd8d2c84d2191d7eb650d934aa327dd57606cbd5bb8fff1a46ce5c"
+      "artifactBytes": 149697,
+      "artifactSha256": "5e37f8a9479e52e387df1c6910c49269f170331a4d6a7bad1cd4d6a3d856f21b"
     },
     "sdk-arm64": {
-      "runId": 46858131593,
+      "runId": 52858890680,
       "runAttempt": 1,
-      "headSha": "ee4f909a9966ce03bf82143bd741d135fa98bc34",
-      "headBranch": "otzaria-sdk-native/windows-20261202",
+      "headSha": "0c23bce7d56d7c351d4566c106e59995a0bd64a5",
+      "headBranch": "otzaria-sdk-native/windows-3.50.4",
       "workflowPath": ".github/workflows/otzaria-sdk-native-candidate.yml",
       "runConclusion": "success",
-      "jobId": 143380083233,
+      "jobId": 163635210039,
       "jobName": "Assemble test candidate (arm64)",
       "jobConclusion": "success",
-      "artifactId": 15593231472,
+      "artifactId": 18286615388,
       "artifactName": "otzaria-sdk-native-test-candidate-windows-arm64",
-      "artifactBytes": 682972035,
-      "artifactSha256": "8b25a7211b3b01eb8137fec1d61251ac9693e9645734f07a4edc0d02be7f8910"
+      "artifactBytes": 682363309,
+      "artifactSha256": "7e919328c60bdc57dcd1993d06e7c8cc672ed683176175c94005ff6ee1aa7183"
     },
     "sdk-evidence-arm64": {
-      "runId": 46858131593,
+      "runId": 52858890680,
       "runAttempt": 1,
-      "headSha": "ee4f909a9966ce03bf82143bd741d135fa98bc34",
-      "headBranch": "otzaria-sdk-native/windows-20261202",
+      "headSha": "0c23bce7d56d7c351d4566c106e59995a0bd64a5",
+      "headBranch": "otzaria-sdk-native/windows-3.50.4",
       "workflowPath": ".github/workflows/otzaria-sdk-native-candidate.yml",
       "runConclusion": "success",
-      "jobId": 143380083233,
+      "jobId": 163635210039,
       "jobName": "Assemble test candidate (arm64)",
       "jobConclusion": "success",
-      "artifactId": 15593291291,
+      "artifactId": 18285133337,
       "artifactName": "otzaria-sdk-native-candidate-evidence-arm64",
-      "artifactBytes": 147408,
-      "artifactSha256": "d7cdfff1260bc7a27888c8079a8ae4af6f4adc9e9dd0ce40f1b77e736d12f8a1"
+      "artifactBytes": 149052,
+      "artifactSha256": "8426a7adaeb12014548729256969d4a30400f3b2674783d3e3fa40d2332affcc"
     },
     "native-x64": {
-      "runId": 46742979921,
+      "runId": 52811396129,
       "runAttempt": 1,
-      "headSha": "eebeb072a742554c4ebce4ae09158455578afa7b",
-      "headBranch": "otzaria-engine/windows-20261201",
+      "headSha": "4ca13354db3c3077408524535fcc8e00410ed2e6",
+      "headBranch": "otzaria-engine/windows-3.50.4",
       "workflowPath": ".github/workflows/otzaria-engine-build.yml",
       "runConclusion": "failure",
-      "jobId": 142984961676,
+      "jobId": 163574509984,
       "jobName": "Build complete engine (x64)",
       "jobConclusion": "failure",
-      "artifactId": 15544901163,
+      "artifactId": 18283950829,
       "artifactName": "otzaria-complete-windows-x64",
-      "artifactBytes": 71354670,
-      "artifactSha256": "50450d16a6559360f5433bb77e33ced4231b6a89cbe518c2ebb3392ac8609fa8"
+      "artifactBytes": 71241754,
+      "artifactSha256": "6dd8c2d2306cab235a5f421849a3f33a8650369e915ff1696e5765aae8761ded"
     },
     "native-arm64": {
-      "runId": 46742979921,
+      "runId": 52811396129,
       "runAttempt": 1,
-      "headSha": "eebeb072a742554c4ebce4ae09158455578afa7b",
-      "headBranch": "otzaria-engine/windows-20261201",
+      "headSha": "4ca13354db3c3077408524535fcc8e00410ed2e6",
+      "headBranch": "otzaria-engine/windows-3.50.4",
       "workflowPath": ".github/workflows/otzaria-engine-build.yml",
       "runConclusion": "failure",
-      "jobId": 142984961813,
+      "jobId": 163574510025,
       "jobName": "Build complete engine (arm64)",
       "jobConclusion": "success",
-      "artifactId": 15544239216,
+      "artifactId": 18283079063,
       "artifactName": "otzaria-complete-windows-arm64",
-      "artifactBytes": 67125727,
-      "artifactSha256": "48835269b22bbd70c656dd0a73942df09058ab3def23fb0b04e595d5e11c4f6d"
+      "artifactBytes": 66947997,
+      "artifactSha256": "1cdc15769b1449fcfd4aed11a504bc9868a14cbfb0c25d57f13af31558db044d"
     },
     "runtime-x64": {
-      "runId": 46764047660,
+      "runId": 52857330246,
       "runAttempt": 1,
-      "headSha": "6d0bad720e83a01daf2ad64257ef7911b011779b",
-      "headBranch": "otzaria-engine-diagnostics/windows-20261201",
+      "headSha": "8a5df54337d0bb008bbc8fcdf942aaca24dc0c88",
+      "headBranch": "otzaria-engine-diagnostics/windows-3.50.4",
       "workflowPath": ".github/workflows/otzaria-engine-diagnostics.yml",
       "runConclusion": "success",
-      "jobId": 143060001942,
+      "jobId": 163629950979,
       "jobName": "Diagnostic runtime (x64)",
       "jobConclusion": "success",
-      "artifactId": 15547899835,
+      "artifactId": 18283754429,
       "artifactName": "otzaria-engine-diagnostic-runtime-x64",
-      "artifactBytes": 12601791,
-      "artifactSha256": "856615400813635d03e8e465ea8876b369fd089fc8526a82cabe8c1611820e93"
+      "artifactBytes": 12553247,
+      "artifactSha256": "62602b3ba0a804f500b6fa9733b40728e9ae387abde8daa6b8108e4066ce26a2"
     },
     "runtime-arm64": {
-      "runId": 46764047660,
+      "runId": 52857330246,
       "runAttempt": 1,
-      "headSha": "6d0bad720e83a01daf2ad64257ef7911b011779b",
-      "headBranch": "otzaria-engine-diagnostics/windows-20261201",
+      "headSha": "8a5df54337d0bb008bbc8fcdf942aaca24dc0c88",
+      "headBranch": "otzaria-engine-diagnostics/windows-3.50.4",
       "workflowPath": ".github/workflows/otzaria-engine-diagnostics.yml",
       "runConclusion": "success",
-      "jobId": 143060001966,
+      "jobId": 163629950958,
       "jobName": "Diagnostic runtime (arm64)",
       "jobConclusion": "success",
-      "artifactId": 15550721387,
+      "artifactId": 18284274466,
       "artifactName": "otzaria-engine-diagnostic-runtime-arm64",
-      "artifactBytes": 12050171,
-      "artifactSha256": "7b462e779ffe75ac8f9d95022f200cced9cf3c792960a6d27a85e0df6bc282bd"
+      "artifactBytes": 12000283,
+      "artifactSha256": "f1572ae7398b9724698dd3f2d4750b95518abbb5173d5e72774f97b7ef178e89"
     },
     "control": {
-      "runId": 46776549666,
-      "runAttempt": 2,
-      "headSha": "a84ad2f3118bc572c58b2324d6d6dbe9df88077a",
-      "headBranch": "otzaria-engine-control/windows-20261201",
+      "runId": 52812038296,
+      "runAttempt": 1,
+      "headSha": "7e3b2f754c806bfec6b48cab40553a890f5fce9f",
+      "headBranch": "otzaria-engine-control/windows-3.50.4",
       "workflowPath": ".github/workflows/otzaria-engine-control.yml",
       "runConclusion": "success",
-      "jobId": 143314723214,
+      "jobId": 163476000793,
       "jobName": "Measure baseline then custom x64 (no release gate)",
       "jobConclusion": "success",
-      "artifactId": 15590566810,
+      "artifactId": 18285395379,
       "artifactName": "otzaria-baseline-and-custom-native-x64",
-      "artifactBytes": 175929,
-      "artifactSha256": "45b5d59b000ece6daa70b3a0e835da8a204913bc56b905d0b8fabbfe8f680041"
+      "artifactBytes": 187384,
+      "artifactSha256": "4985c4aec1e688cc5e970da6dc14a2ba6a3bef98d5841defd229b4f0a6ef6b8f"
     }
   },
   "payloads": [
     {
       "release": "sdk",
-      "name": "flutter-otzaria-3.50.1-windows-x64-native-test-candidate.zip",
+      "name": "flutter-otzaria-3.50.4-windows-x64-native-test-candidate.zip",
       "input": "sdk-x64",
-      "member": "flutter-otzaria-3.50.1-windows-x64-native-test-candidate.zip",
-      "bytes": 771238174,
-      "sha256": "b5b502406ff598b09f82738f6bf6170e393412f6799cedf8d05c868132b674fb"
+      "member": "flutter-otzaria-3.50.4-windows-x64-native-test-candidate.zip",
+      "bytes": 771411053,
+      "sha256": "6f60760dfe8a22619a7c49d3ad57d0c31e62f25cfabfefbf6dcf2586647ba0bf"
     },
     {
       "release": "sdk",
       "name": "combined-candidate-evidence-windows-x64.json",
       "input": "sdk-evidence-x64",
       "member": "combined-candidate-evidence.json",
-      "bytes": 490183,
-      "sha256": "44168cf57ec2acdc48eb03a4e5149ed771fc38998016f8b8ca19526a02266b23"
+      "bytes": 490373,
+      "sha256": "b0be60ffc78f4e1978afe3a02bb766f63649a29897abb8202a1c45a35013ad36"
     },
     {
       "release": "sdk",
       "name": "candidate-gate-windows-x64.json",
       "input": "sdk-evidence-x64",
       "member": "candidate-gate.json",
-      "bytes": 35515,
-      "sha256": "ee860550ae35d0430326b331fc2db31b50891d2b1ceb56fa0ad803ea483c9465"
+      "bytes": 37247,
+      "sha256": "9a5142589e325b283dbd3971ade576c7a8796c79096a717fedea694292c1fdb6"
     },
     {
       "release": "sdk",
       "name": "otzaria-sdk-native-candidate-evidence-x64.zip",
       "input": "sdk-evidence-x64",
       "member": null,
-      "bytes": 148173,
-      "sha256": "1ffa2056cabd8d2c84d2191d7eb650d934aa327dd57606cbd5bb8fff1a46ce5c"
+      "bytes": 149697,
+      "sha256": "5e37f8a9479e52e387df1c6910c49269f170331a4d6a7bad1cd4d6a3d856f21b"
     },
     {
       "release": "native",
       "name": "flutter_windows-windows-x64-release.zip",
       "input": "native-x64",
       "member": "complete/flutter_windows-windows-x64-release.zip",
-      "bytes": 70045446,
-      "sha256": "185450e137292db5e65ebdd934b07213e2bc413f218b2475d0c6157974b6050f"
+      "bytes": 69856630,
+      "sha256": "ef27e36436708234afab86744aee62aba992475b10d0d06374abf56331363bed"
     },
     {
       "release": "native",
       "name": "engine-provenance-windows-x64.json",
       "input": "native-x64",
       "member": "complete/provenance.json",
-      "bytes": 2994,
-      "sha256": "bc4c6aa33e32db4bc4b5209b4dcb46266e1eb57778aef752c3876f161db3270e"
+      "bytes": 3537,
+      "sha256": "f46f00449d50bbe511c51610074642599ca4a546b8a67402bfbcce15d19d9389"
     },
     {
       "release": "native",
@@ -223,79 +223,79 @@
       "input": "native-x64",
       "member": "complete/SHA256SUMS.txt",
       "bytes": 467,
-      "sha256": "a595f5f9a932a2a7e0b01ab7da510773474b1b9894deb2c227bca75621389b77"
+      "sha256": "24c949790a669149fee519777cc681ccc3388798ccd7d66c0e9014ce45e844e8"
     },
     {
       "release": "native",
       "name": "candidate-gate-windows-x64.json",
       "input": "sdk-evidence-x64",
       "member": "candidate-gate.json",
-      "bytes": 35515,
-      "sha256": "ee860550ae35d0430326b331fc2db31b50891d2b1ceb56fa0ad803ea483c9465"
+      "bytes": 37247,
+      "sha256": "9a5142589e325b283dbd3971ade576c7a8796c79096a717fedea694292c1fdb6"
     },
     {
       "release": "native",
       "name": "otzaria-complete-windows-x64.zip",
       "input": "native-x64",
       "member": null,
-      "bytes": 71354670,
-      "sha256": "50450d16a6559360f5433bb77e33ced4231b6a89cbe518c2ebb3392ac8609fa8"
+      "bytes": 71241754,
+      "sha256": "6dd8c2d2306cab235a5f421849a3f33a8650369e915ff1696e5765aae8761ded"
     },
     {
       "release": "native",
       "name": "otzaria-engine-diagnostic-runtime-x64.zip",
       "input": "runtime-x64",
       "member": null,
-      "bytes": 12601791,
-      "sha256": "856615400813635d03e8e465ea8876b369fd089fc8526a82cabe8c1611820e93"
+      "bytes": 12553247,
+      "sha256": "62602b3ba0a804f500b6fa9733b40728e9ae387abde8daa6b8108e4066ce26a2"
     },
     {
       "release": "sdk",
-      "name": "flutter-otzaria-3.50.1-windows-arm64-native-test-candidate.zip",
+      "name": "flutter-otzaria-3.50.4-windows-arm64-native-test-candidate.zip",
       "input": "sdk-arm64",
-      "member": "flutter-otzaria-3.50.1-windows-arm64-native-test-candidate.zip",
-      "bytes": 688640908,
-      "sha256": "67c4bd04fbd7cbd8212c5369154218d515f0946297bc00120842671f53ed0c91"
+      "member": "flutter-otzaria-3.50.4-windows-arm64-native-test-candidate.zip",
+      "bytes": 688033010,
+      "sha256": "07db5ed579fb967d93ac08eba1dbffae85c72a689b7e65f16f85e3217fe8df4c"
     },
     {
       "release": "sdk",
       "name": "combined-candidate-evidence-windows-arm64.json",
       "input": "sdk-evidence-arm64",
       "member": "combined-candidate-evidence.json",
-      "bytes": 489797,
-      "sha256": "5edbd4cd213fc9be799d3f01cd44d6addb9af02a42c553c8510c9bcad3d5c77e"
+      "bytes": 489987,
+      "sha256": "a7b60cce29953104ef2a7ecc1a8d9f5145adee35fe363d6570ae86a6f04ef753"
     },
     {
       "release": "sdk",
       "name": "candidate-gate-windows-arm64.json",
       "input": "sdk-evidence-arm64",
       "member": "candidate-gate.json",
-      "bytes": 34556,
-      "sha256": "c9559c3b82f0d6863de60b0380ed00cbd46deb625e686c1f1ceff71e38909cd7"
+      "bytes": 38315,
+      "sha256": "e159073480975508fd44761e9087f38dea0bf218c196b968900dd5de9e1c2194"
     },
     {
       "release": "sdk",
       "name": "otzaria-sdk-native-candidate-evidence-arm64.zip",
       "input": "sdk-evidence-arm64",
       "member": null,
-      "bytes": 147408,
-      "sha256": "d7cdfff1260bc7a27888c8079a8ae4af6f4adc9e9dd0ce40f1b77e736d12f8a1"
+      "bytes": 149052,
+      "sha256": "8426a7adaeb12014548729256969d4a30400f3b2674783d3e3fa40d2332affcc"
     },
     {
       "release": "native",
       "name": "flutter_windows-windows-arm64-release.zip",
       "input": "native-arm64",
       "member": "complete/flutter_windows-windows-arm64-release.zip",
-      "bytes": 66264577,
-      "sha256": "557289ae18b0d791d33b3a7cf51888a7df10604e44683732602a34c88240a601"
+      "bytes": 66075299,
+      "sha256": "33e101f20621bb6b4e849bffd6236d75f65bbe4cdb8bafb6033fbbd84bea7916"
     },
     {
       "release": "native",
       "name": "engine-provenance-windows-arm64.json",
       "input": "native-arm64",
       "member": "complete/provenance.json",
-      "bytes": 3023,
-      "sha256": "b04302258990de4937401cedebbde8e36ffb8557ad96761ecdda8ebbc09b0425"
+      "bytes": 3566,
+      "sha256": "633e3af5328738d15659126df13b08cc5d9207448ce5ea91cab56c375b86d1e2"
     },
     {
       "release": "native",
@@ -303,66 +303,66 @@
       "input": "native-arm64",
       "member": "complete/SHA256SUMS.txt",
       "bytes": 469,
-      "sha256": "54f097f191fe71b470fda865b12ebe05ff50fa316ec7302514e292b57386c1ca"
+      "sha256": "cf7423c1127aaac9300558d106d718d54d04efd240ed6351547b2187d381861f"
     },
     {
       "release": "native",
       "name": "candidate-gate-windows-arm64.json",
       "input": "sdk-evidence-arm64",
       "member": "candidate-gate.json",
-      "bytes": 34556,
-      "sha256": "c9559c3b82f0d6863de60b0380ed00cbd46deb625e686c1f1ceff71e38909cd7"
+      "bytes": 38315,
+      "sha256": "e159073480975508fd44761e9087f38dea0bf218c196b968900dd5de9e1c2194"
     },
     {
       "release": "native",
       "name": "otzaria-complete-windows-arm64.zip",
       "input": "native-arm64",
       "member": null,
-      "bytes": 67125727,
-      "sha256": "48835269b22bbd70c656dd0a73942df09058ab3def23fb0b04e595d5e11c4f6d"
+      "bytes": 66947997,
+      "sha256": "1cdc15769b1449fcfd4aed11a504bc9868a14cbfb0c25d57f13af31558db044d"
     },
     {
       "release": "native",
       "name": "otzaria-engine-diagnostic-runtime-arm64.zip",
       "input": "runtime-arm64",
       "member": null,
-      "bytes": 12050171,
-      "sha256": "7b462e779ffe75ac8f9d95022f200cced9cf3c792960a6d27a85e0df6bc282bd"
+      "bytes": 12000283,
+      "sha256": "f1572ae7398b9724698dd3f2d4750b95518abbb5173d5e72774f97b7ef178e89"
     },
     {
       "release": "native",
       "name": "otzaria-baseline-and-custom-native-x64.zip",
       "input": "control",
       "member": null,
-      "bytes": 175929,
-      "sha256": "45b5d59b000ece6daa70b3a0e835da8a204913bc56b905d0b8fabbfe8f680041"
+      "bytes": 187384,
+      "sha256": "4985c4aec1e688cc5e970da6dc14a2ba6a3bef98d5841defd229b4f0a6ef6b8f"
     },
     {
       "release": "sdk",
       "name": "publication-authorization.json",
       "input": "authorization",
       "member": null,
-      "bytes": 1494,
-      "sha256": "019f7c3acb23f8df4b78554d8b33a6cd1081ba9535d87bfa354544bf63d9e07b"
+      "bytes": 1595,
+      "sha256": "5ed40568f88cee9029efa09cd6c49f8c3c487d56b4c5916dc3f1d5c76f5481f9"
     },
     {
       "release": "native",
       "name": "publication-authorization.json",
       "input": "authorization",
       "member": null,
-      "bytes": 1494,
-      "sha256": "019f7c3acb23f8df4b78554d8b33a6cd1081ba9535d87bfa354544bf63d9e07b"
+      "bytes": 1595,
+      "sha256": "5ed40568f88cee9029efa09cd6c49f8c3c487d56b4c5916dc3f1d5c76f5481f9"
     }
   ],
-  "requiredCustomTestCount": 21,
+  "requiredCustomTestCount": 29,
   "sharedBaselineFailure": {
     "test": "AXPlatformNodeTextProviderTest.ITextProviderRangeFromChildMultipleChildren",
     "baselineSignature": "c344a2e94af721929d3df5ac046fc967a16218a35e5115f317cf360ccd53731f",
     "customSignature": "bc152c71f58a51bab91aa86e7cf2f542ff8806f509e6cb8c411cc757f9101b14"
   },
   "engineDllSha256": {
-    "x64": "a4a7a9951d573336697555cdcca13c2a561d9d9b62b60de6872f7ba95f388e7c",
-    "arm64": "1434034d7a242abdae411f0bcb42a98c7b6e5d66c4400d3d8c11f2ddb6a8c50f"
+    "x64": "1b53784ab6a6bd26ab8a872493709f34ac1e7ce4ee7d7c5c500e7ce38538649d",
+    "arm64": "6b1eb7ab824029cd22cf1a7f6b613c9b6d737c95a61e8a480b69a6c8624399ef"
   },
   "fixtureSha256": "482fd5657f9251be93831abde6273440bc3fcef68ccd945992d6e0bedff1993c"
 }

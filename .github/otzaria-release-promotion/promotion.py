@@ -26,8 +26,8 @@ ROOT = Path(__file__).resolve().parent
 REPOSITORY = "palmoni5/flutter"
 API = f"https://api.github.com/repos/{REPOSITORY}"
 FIXED_RELEASES = {
-    "sdk": (466242975, "otzaria-3.50.1-sdk.1", "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626"),
-    "native": (466241934, "otzaria-3.50.1-native.1", "eebeb072a742554c4ebce4ae09158455578afa7b"),
+    "sdk": (504631466, "otzaria-3.50.4-sdk.1", "932459a9197a33892760885025edb4db8835c8f8"),
+    "native": (504631476, "otzaria-3.50.4-native.1", "4ca13354db3c3077408524535fcc8e00410ed2e6"),
 }
 ENGINE_FILES = ("flutter_windows.dll", "flutter_windows.dll.exp", "flutter_windows.dll.lib", "flutter_windows.dll.pdb")
 
@@ -57,7 +57,7 @@ def sha_bytes(data):
 
 def check_lock(lock, authorization):
     require(lock["schemaVersion"] == 1 and lock["repository"] == REPOSITORY, "Unexpected promotion repository/schema.")
-    require(lock["workflowBranch"] == "otzaria-release/windows-20261202" and lock["requiredActor"] == "palmoni5",
+    require(lock["workflowBranch"] == "otzaria-release/windows-3.50.4" and lock["requiredActor"] == "palmoni5",
             "Unexpected workflow branch or actor.")
     require(set(lock["releases"]) == set(FIXED_RELEASES), "The two exact draft releases are required.")
     for key, (identity, tag, target) in FIXED_RELEASES.items():
@@ -69,7 +69,7 @@ def check_lock(lock, authorization):
             and authorization["regularOtzariaBuildIntegrationAuthorized"] is True
             and authorization["historicalEvidenceUnmodified"] is True
             and authorization["historicalCandidateReleaseApprovalRemainsFalse"] is True
-            and authorization["authorizationDate"] == "2026-12-02"
+            and authorization["authorizationDate"] == "2026-12-31"
             and authorization["draftReleaseIds"] == {k: v[0] for k, v in FIXED_RELEASES.items()},
             "Explicit current publication authorization is missing or changed.")
     require(authorization["assetUploadDelegation"]["releaseCreateEditDeletePublishAllowed"] is False,
@@ -87,7 +87,6 @@ def check_lock(lock, authorization):
                 and item["bytes"] > 0, "Every payload requires its exact byte count and SHA256.")
         require(item["input"] == "authorization" or item["input"] in lock["sources"], "Unknown source artifact.")
     require(lock["sources"]["native-x64"]["jobConclusion"] == "failure"
-            and lock["sources"]["control"]["runAttempt"] == 2
             and lock["sources"]["control"]["jobConclusion"] == "success",
             "Do not rewrite the historical native failure or substitute the paired control.")
     return lock
@@ -160,8 +159,10 @@ def check_draft(record, *, empty=True):
             and release.get("draft") is True and release.get("prerelease") is False
             and release.get("target_commitish") == record["targetBranch"],
             "The exact palmoni5-authored draft release no longer matches.")
-    branch = api_get("git/ref/heads/" + record["targetBranch"])
-    require(resolve_ref(branch) == record["targetCommit"], "Draft target branch moved from its pinned commit.")
+    # A draft may target its commit directly when the source branch has moved on.
+    if record["targetBranch"] != record["targetCommit"]:
+        branch = api_get("git/ref/heads/" + record["targetBranch"])
+        require(resolve_ref(branch) == record["targetCommit"], "Draft target branch moved from its pinned commit.")
     tag = api_get("git/ref/tags/" + record["tagName"], missing=True)
     if tag is not None:
         require(resolve_ref(tag) == record["targetCommit"], "An existing release tag points to a different commit.")
@@ -320,7 +321,7 @@ def validate_semantics(lock, work):
         gate = read_json(gate_path)
         check_historical_gate(lock, gate, arch)
         combined = read_json(sdk / f"combined-candidate-evidence-windows-{arch}.json")
-        archive = sdk / f"flutter-otzaria-3.50.1-windows-{arch}-native-test-candidate.zip"
+        archive = sdk / f"flutter-otzaria-3.50.4-windows-{arch}-native-test-candidate.zip"
         require(combined["assemblyWorkflowCommit"] == lock["sources"]["sdk-" + arch]["headSha"]
                 and combined["releaseApproval"] is False and combined["baselineRestoreExercised"] is True
                 and combined["archive"] == {"file": archive.name, "sha256": digest(archive), "bytes": archive.stat().st_size}

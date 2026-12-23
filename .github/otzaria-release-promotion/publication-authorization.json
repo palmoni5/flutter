@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "authorizationDate": "2026-12-02",
+  "authorizationDate": "2026-12-31",
   "repository": "palmoni5/flutter",
   "publicationAuthorized": true,
   "regularOtzariaBuildIntegrationAuthorized": true,
-  "authorizingInstruction": "אז תעשה מהם רילייסים קבועים ואז לחבר",
-  "scope": "Promote the exact already tested Windows SDK and native engine archives to permanent releases and connect the regular Otzaria Windows builds. No binary rebuild or historical evidence rewrite.",
+  "authorizingInstruction": "למזג ולשחר; אולי כדאי על הדרך לעדכן את שלנו מהרשמי?; לשלב עכשיו",
+  "scope": "Promote the exact tested Windows SDK and native engine archives, rebased onto Flutter 3.50.4 with the surrogate pair crash fix, to permanent releases, so that an Otzaria pull request can pin them. No binary rebuild or historical evidence rewrite.",
   "releaseAuthor": "palmoni5",
   "publicationActor": "palmoni5",
   "draftReleaseIds": {
-    "sdk": 466242975,
-    "native": 466241934
+    "sdk": 504631466,
+    "native": 504631476
   },
   "assetUploadDelegation": {
     "mechanism": "GitHub Actions GITHUB_TOKEN",
@@ -23,9 +23,9 @@
   "historicalEvidenceUnmodified": true,
   "historicalCandidateReleaseApprovalRemainsFalse": true,
   "knownNativeResult": {
-    "pairedControlRunId": 46776549666,
-    "runAttempt": 2,
-    "requiredCustomTestsPassed": 21,
+    "pairedControlRunId": 52812038296,
+    "runAttempt": 1,
+    "requiredCustomTestsPassed": 29,
     "sharedFailure": "AXPlatformNodeTextProviderTest.ITextProviderRangeFromChildMultipleChildren",
     "allNativeTestsPassed": false,
     "scope": "Paired native unit tests were executed on x64; this does not assert ARM64 native unit-test execution or manual ARM64 application testing."
