@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "authorizationDate": "2026-12-02",
+  "authorizationDate": "2026-12-23",
   "repository": "palmoni5/flutter",
   "publicationAuthorized": true,
   "regularOtzariaBuildIntegrationAuthorized": true,
-  "authorizingInstruction": "אז תעשה מהם רילייסים קבועים ואז לחבר",
-  "scope": "Promote the exact already tested Windows SDK and native engine archives to permanent releases and connect the regular Otzaria Windows builds. No binary rebuild or historical evidence rewrite.",
+  "authorizingInstruction": "תמזד שהCI עובד, תריץ בניה, ןתפתח PR באוצריא לשינוי התלות",
+  "scope": "Promote the exact tested Windows SDK and native engine archives of the accessibility deletion fix to permanent releases, so that an Otzaria pull request can pin them. No binary rebuild or historical evidence rewrite.",
   "releaseAuthor": "palmoni5",
   "publicationActor": "palmoni5",
   "draftReleaseIds": {
-    "sdk": 466242975,
-    "native": 466241934
+    "sdk": 494700891,
+    "native": 494700904
   },
   "assetUploadDelegation": {
     "mechanism": "GitHub Actions GITHUB_TOKEN",
@@ -23,9 +23,9 @@
   "historicalEvidenceUnmodified": true,
   "historicalCandidateReleaseApprovalRemainsFalse": true,
   "knownNativeResult": {
-    "pairedControlRunId": 46776549666,
-    "runAttempt": 2,
-    "requiredCustomTestsPassed": 21,
+    "pairedControlRunId": 51344107217,
+    "runAttempt": 1,
+    "requiredCustomTestsPassed": 26,
     "sharedFailure": "AXPlatformNodeTextProviderTest.ITextProviderRangeFromChildMultipleChildren",
     "allNativeTestsPassed": false,
     "scope": "Paired native unit tests were executed on x64; this does not assert ARM64 native unit-test execution or manual ARM64 application testing."

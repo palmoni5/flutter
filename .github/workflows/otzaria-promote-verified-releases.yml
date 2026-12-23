@@ -2,7 +2,7 @@ name: Promote verified Otzaria binaries into existing drafts
 
 on:
   push:
-    branches: [otzaria-release/windows-20261202]
+    branches: [otzaria-release/windows-20261223]
     paths:
       - .github/otzaria-release-promotion/**
       - .github/workflows/otzaria-promote-verified-releases.yml
@@ -27,7 +27,7 @@ jobs:
     if: >-
       github.repository == 'palmoni5/flutter' &&
       github.actor == 'palmoni5' &&
-      github.ref == 'refs/heads/otzaria-release/windows-20261202'
+      github.ref == 'refs/heads/otzaria-release/windows-20261223'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -50,7 +50,7 @@ jobs:
     if: >-
       github.repository == 'palmoni5/flutter' &&
       github.actor == 'palmoni5' &&
-      github.ref == 'refs/heads/otzaria-release/windows-20261202' &&
+      github.ref == 'refs/heads/otzaria-release/windows-20261223' &&
       (github.event_name == 'push' || inputs.upload_assets == true)
     runs-on: ubuntu-24.04
     timeout-minutes: 45

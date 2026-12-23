@@ -77,8 +77,8 @@ class PromotionGuards(unittest.TestCase):
         with self.assertRaises(ValueError):
             promotion.validate_source_metadata(source, run, job, artifact)
 
-    def draft_api(self, *, branch=None, tag=None, author="palmoni5", draft=True, assets=None):
-        record = LOCK["releases"]["sdk"]
+    def draft_api(self, *, key="sdk", branch=None, tag=None, author="palmoni5", draft=True, assets=None):
+        record = LOCK["releases"][key]
         def get(path, **kwargs):
             if path == f"releases/{record['id']}":
                 return {"id": record["id"], "tag_name": record["tagName"], "name": record["name"],
@@ -100,10 +100,10 @@ class PromotionGuards(unittest.TestCase):
         self.assertEqual(assets, [])
 
     def test_moved_branch_wrong_tag_wrong_author_or_published_release_fails(self):
-        for options in ({"branch": "0" * 40}, {"tag": "0" * 40}, {"author": "github-actions[bot]"}, {"draft": False}):
+        for options in ({"key": "native", "branch": "0" * 40}, {"tag": "0" * 40}, {"author": "github-actions[bot]"}, {"draft": False}):
             with self.subTest(options=options), mock.patch.object(promotion, "api_get", side_effect=self.draft_api(**options)):
                 with self.assertRaises(ValueError):
-                    promotion.check_draft(LOCK["releases"]["sdk"])
+                    promotion.check_draft(LOCK["releases"][options.get("key", "sdk")])
 
     def test_any_existing_asset_collision_fails_without_mutation(self):
         with mock.patch.object(promotion, "api_get", side_effect=self.draft_api(assets=[{"name": "existing.zip"}])):
@@ -151,14 +151,14 @@ class PromotionGuards(unittest.TestCase):
                     "state": "uploaded", "uploader": {"login": "github-actions[bot]"}}
         completed = mock.Mock(returncode=0, stdout=json.dumps(response))
         with mock.patch.object(promotion.subprocess, "run", return_value=completed) as run:
-            promotion.upload_asset(466242975, Path("example.zip"), expected)
+            promotion.upload_asset(494700891, Path("example.zip"), expected)
             argv = run.call_args.args[0]
             self.assertEqual(argv[:4], ["gh", "api", "--method", "POST"])
-            self.assertEqual(argv[4], "https://uploads.github.com/repos/palmoni5/flutter/releases/466242975/assets?name=example.zip")
+            self.assertEqual(argv[4], "https://uploads.github.com/repos/palmoni5/flutter/releases/494700891/assets?name=example.zip")
             response["digest"] = "sha256:" + "b" * 64
             completed.stdout = json.dumps(response)
             with self.assertRaises(ValueError):
-                promotion.upload_asset(466242975, Path("example.zip"), expected)
+                promotion.upload_asset(494700891, Path("example.zip"), expected)
 
     def test_unknown_release_upload_is_refused_before_any_subprocess(self):
         with mock.patch.object(promotion.subprocess, "run") as run:
@@ -168,7 +168,7 @@ class PromotionGuards(unittest.TestCase):
 
     def test_upload_requires_exact_actor_repository_and_branch(self):
         env = {"GITHUB_REPOSITORY": "palmoni5/flutter", "GITHUB_ACTOR": "somebody-else",
-               "GITHUB_REF": "refs/heads/otzaria-release/windows-20261202", "GH_TOKEN": "test-only"}
+               "GITHUB_REF": "refs/heads/otzaria-release/windows-20261223", "GH_TOKEN": "test-only"}
         with mock.patch.dict(os.environ, env), mock.patch.object(promotion, "validate_local") as validate:
             with self.assertRaises(ValueError):
                 promotion.publish_existing(LOCK, Path("unused"))
