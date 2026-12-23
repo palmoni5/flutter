@@ -54,7 +54,7 @@
       ],
       "upstreamStatus": "open",
       "draft": true,
-      "selection": "Complete three-commit native PR delta, including embedded-object behavior coherence.",
+      "selection": "First three commits of the native PR, including embedded-object behavior coherence.",
       "dependsOn": [],
       "requiredTests": [
         "StringUtilsTest.UTF16LengthOfUTF8MatchesUTF8ToUTF16",
@@ -288,6 +288,34 @@
         "engine/src/flutter/shell/platform/common/accessibility_bridge_unittests.cc"
       ],
       "url": "https://github.com/flutter/flutter/pull/198221"
+    },
+    {
+      "file": "patches/flutter/110-a11y-subtree-deletion-text-lengths-196185.patch",
+      "pr": 196185,
+      "title": "Share accessibility text lengths while text ranges leave a deleted subtree",
+      "headRevision": "6b32ca5f5ae02572dd49226257d711cae961bd45",
+      "semanticRevisions": [
+        "6b32ca5f5ae02572dd49226257d711cae961bd45"
+      ],
+      "upstreamStatus": "open",
+      "draft": true,
+      "selection": "The commit added to the PR after 020, which holds its first three commits.",
+      "dependsOn": [
+        "patches/flutter/020-a11y-visible-ranges-196185.patch"
+      ],
+      "requiredTests": [
+        "AXTreeTest.TextLengthsAreCachedOnlyInDeletionNotifications",
+        "AXPlatformNodeTextRangeProviderTest.TestDeleteSubtreesThatIncludeManyRanges"
+      ],
+      "order": 11,
+      "sha256": "37d6d48096ec08fd94da3a98e8e8c120798082bb31c6c8b9f0efdcffb0228d13",
+      "paths": [
+        "engine/src/flutter/third_party/accessibility/ax/ax_position.h",
+        "engine/src/flutter/third_party/accessibility/ax/ax_tree.cc",
+        "engine/src/flutter/third_party/accessibility/ax/ax_tree_unittest.cc",
+        "engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textrangeprovider_win_unittest.cc"
+      ],
+      "url": "https://github.com/flutter/flutter/pull/196185"
     }
   ],
   "skia": [
@@ -464,8 +492,26 @@
         "baseSha256": "701b1a69da2505bed650094f256e42431cc5c65eadf5df5ab0a8ad7ee609fd0e",
         "frameworkTagGitBlob": "c426b46047af4f6ab85fb7b1cc43717ab4723f2e",
         "frameworkTagMatchesEngineBase": true,
-        "patchedGitBlob": "d31ec2468b0f5f42aeac01b72806cf0e401b7a57",
-        "patchedSha256": "3dd44157027d75ad7104fb8383a2348ad7fa5c63f0da2ab4e5cc9fc3a92313a7"
+        "patchedGitBlob": "dc3e0eec88cf885c188047a6c03c3132ab288538",
+        "patchedSha256": "dc862b23dfd9453831484d31f176c6deaf89382c68f6a03e6a6f83d4fc6f4cb2"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/ax/ax_tree.cc",
+        "baseGitBlob": "6f83359d656d0d0b68a44a2323a382ac8fa7132e",
+        "baseSha256": "aa6251868a4297229676c8f2211339a722997297f87a93989dcd1f9d12c7c832",
+        "frameworkTagGitBlob": "6f83359d656d0d0b68a44a2323a382ac8fa7132e",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "4f23f903e2744beeddceb416d89e456fb22ebbf3",
+        "patchedSha256": "2c2e96078d63669bb411e3abe7fcf0d1f817358e18c77e618fcf6f3bf101f4f3"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/ax/ax_tree_unittest.cc",
+        "baseGitBlob": "df05061e3904fa980b00937691156a1141d93a13",
+        "baseSha256": "140f8620cb7f96c5417d31f6e514af985fde4547302f47dcc0fa51285fc2ae82",
+        "frameworkTagGitBlob": "df05061e3904fa980b00937691156a1141d93a13",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "6c6942b6a56ca9b6a9189a3a1b9771edfea8c2a0",
+        "patchedSha256": "6eeef348a2aeb4ebe1d7d0ba92202cb70ac034eca403cff21229cd9964a752dd"
       },
       {
         "path": "engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win.cc",
@@ -484,6 +530,15 @@
         "frameworkTagMatchesEngineBase": true,
         "patchedGitBlob": "283e3bc43083fa31160b51a9c894f2690257b14f",
         "patchedSha256": "f38666fbef34a26b9733f688fb024cc22a60dd91c943d81c52efd95d36445a96"
+      },
+      {
+        "path": "engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textrangeprovider_win_unittest.cc",
+        "baseGitBlob": "c81728d66a26ea86b70de9567a486fa7fb521e58",
+        "baseSha256": "4e8523f8a3dae78a60bdabe2c66c809e74bbc72c05cfc4ec151587b68690c836",
+        "frameworkTagGitBlob": "c81728d66a26ea86b70de9567a486fa7fb521e58",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "e8bff5de31cdb722939d3f32bd8ed95ba50c9841",
+        "patchedSha256": "eed3478c98473cc2d5b1a8300c8aa3577c108840ec471ca4996b93ad6f75bee9"
       },
       {
         "path": "engine/src/flutter/third_party/accessibility/ax/platform/test_ax_node_wrapper.cc",
@@ -553,7 +608,7 @@
     "sequentialPatchApplication": "passed",
     "whitespacePolicy": "error-all",
     "requiredRegressionDeclarations": "passed",
-    "requiredRegressionDeclarationCount": 24,
+    "requiredRegressionDeclarationCount": 26,
     "nativeCompilation": "not-run",
     "nativeTests": "not-run",
     "runtimeTests": "not-run",
@@ -580,7 +635,9 @@
         "StringUtilsTest.UTF16LengthOfUTF8MatchesUTF8ToUTF16",
         "AXPositionTest.LineBoundariesInLongMultilingualText",
         "AXPositionTest.TextLengthCacheKeepsPositionsUnchanged",
-        "AXPlatformNodeTextProviderTest.ITextProviderGetVisibleRangesManyLines"
+        "AXPlatformNodeTextProviderTest.ITextProviderGetVisibleRangesManyLines",
+        "AXTreeTest.TextLengthsAreCachedOnlyInDeletionNotifications",
+        "AXPlatformNodeTextRangeProviderTest.TestDeleteSubtreesThatIncludeManyRanges"
       ]
     },
     {
@@ -623,6 +680,7 @@
     "Concurrent image decode/upload and animated presentation plus Otzaria PDF and native multi-view stress on representative Windows GPUs.",
     "Skia RTL style-span correctness and long styled-paragraph layout behavior.",
     "UIA hit testing (Narrator or Inspect) after a rejected semantics update that leaves a placeholder child, and child navigation after a child is removed.",
-    "UIA clients holding an element whose node was destroyed by a rejected semantics update (the element must report as unavailable, not crash)."
+    "UIA clients holding an element whose node was destroyed by a rejected semantics update (the element must report as unavailable, not crash).",
+    "A UIA client holding many text ranges on a long book while a semantics update removes that text (the window must stay responsive)."
   ]
 }

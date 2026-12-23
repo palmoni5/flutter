@@ -1,0 +1,234 @@
+diff --git a/engine/src/flutter/third_party/accessibility/ax/ax_position.h b/engine/src/flutter/third_party/accessibility/ax/ax_position.h
+index d31ec2468b0f5f42aeac01b72806cf0e401b7a57..dc3e0eec88cf885c188047a6c03c3132ab288538 100644
+--- a/engine/src/flutter/third_party/accessibility/ax/ax_position.h
++++ b/engine/src/flutter/third_party/accessibility/ax/ax_position.h
+@@ -117,7 +117,8 @@ class AX_EXPORT ScopedAXEmbeddedObjectBehaviorSetter {
+ };
+ 
+ // While alive, remembers text lengths of anchors on this thread. Nothing that
+-// affects them, e.g. the tree, may change meanwhile: keep it to one API call.
++// affects them, e.g. the tree, may change meanwhile: keep it to one API call or
++// to one round of notifications about an unchanged tree.
+ class ScopedAXPositionTextLengthCache {
+  public:
+   ScopedAXPositionTextLengthCache()
+diff --git a/engine/src/flutter/third_party/accessibility/ax/ax_tree.cc b/engine/src/flutter/third_party/accessibility/ax/ax_tree.cc
+index 6f83359d656d0d0b68a44a2323a382ac8fa7132e..4f23f903e2744beeddceb416d89e456fb22ebbf3 100644
+--- a/engine/src/flutter/third_party/accessibility/ax/ax_tree.cc
++++ b/engine/src/flutter/third_party/accessibility/ax/ax_tree.cc
+@@ -978,15 +978,20 @@ bool AXTree::Unserialize(const AXTreeUpdate& update) {
+ 
+   // Notify observers of subtrees and nodes that are about to be destroyed or
+   // reparented, this must be done before applying any updates to the tree.
+-  for (auto&& pair : update_state.node_id_to_pending_data) {
+-    const AXNode::AXID node_id = pair.first;
+-    const std::unique_ptr<PendingStructureChanges>& data = pair.second;
+-    if (data->DoesNodeExpectSubtreeOrNodeWillBeDestroyed()) {
+-      if (AXNode* node = GetFromId(node_id)) {
+-        if (data->DoesNodeExpectSubtreeWillBeDestroyed())
+-          NotifySubtreeWillBeReparentedOrDeleted(node, &update_state);
+-        if (data->DoesNodeExpectNodeWillBeDestroyed())
+-          NotifyNodeWillBeReparentedOrDeleted(node, &update_state);
++  {
++    // Every live text range measures the text around its endpoints here. The
++    // tree does not change until all of them are notified, so they share this.
++    ScopedAXPositionTextLengthCache text_length_cache;
++    for (auto&& pair : update_state.node_id_to_pending_data) {
++      const AXNode::AXID node_id = pair.first;
++      const std::unique_ptr<PendingStructureChanges>& data = pair.second;
++      if (data->DoesNodeExpectSubtreeOrNodeWillBeDestroyed()) {
++        if (AXNode* node = GetFromId(node_id)) {
++          if (data->DoesNodeExpectSubtreeWillBeDestroyed())
++            NotifySubtreeWillBeReparentedOrDeleted(node, &update_state);
++          if (data->DoesNodeExpectNodeWillBeDestroyed())
++            NotifyNodeWillBeReparentedOrDeleted(node, &update_state);
++        }
+       }
+     }
+   }
+@@ -1164,9 +1169,13 @@ bool AXTree::Unserialize(const AXTreeUpdate& update) {
+ 
+   // Now that the unignored cached values are up to date, update observers to
+   // the nodes that were deleted from the tree but not reparented.
+-  for (AXNode::AXID node_id : update_state.removed_node_ids) {
+-    if (!update_state.IsCreatedNode(node_id))
+-      NotifyNodeHasBeenDeleted(node_id);
++  {
++    // Text ranges that left a deleted subtree now measure the remaining text.
++    ScopedAXPositionTextLengthCache text_length_cache;
++    for (AXNode::AXID node_id : update_state.removed_node_ids) {
++      if (!update_state.IsCreatedNode(node_id))
++        NotifyNodeHasBeenDeleted(node_id);
++    }
+   }
+ 
+   // Now that the unignored cached values are up to date, update observers to
+diff --git a/engine/src/flutter/third_party/accessibility/ax/ax_tree_unittest.cc b/engine/src/flutter/third_party/accessibility/ax/ax_tree_unittest.cc
+index df05061e3904fa980b00937691156a1141d93a13..6c6942b6a56ca9b6a9189a3a1b9771edfea8c2a0 100644
+--- a/engine/src/flutter/third_party/accessibility/ax/ax_tree_unittest.cc
++++ b/engine/src/flutter/third_party/accessibility/ax/ax_tree_unittest.cc
+@@ -461,6 +461,57 @@ TEST(AXTreeTest, NoReparentingOfRootIfNoNewRoot) {
+   EXPECT_FALSE(test_observer.tree_data_changed());
+ }
+ 
++// Records whether text lengths are being cached during each kind of
++// notification.
++class TextLengthCacheObserver : public AXTreeObserver {
++ public:
++  void OnSubtreeWillBeDeleted(AXTree* tree, AXNode* node) override {
++    subtree_deletions++;
++    cached_in_deletions &= !!ScopedAXPositionTextLengthCache::current();
++  }
++  void OnNodeDeleted(AXTree* tree, int32_t node_id) override {
++    node_deletions++;
++    cached_in_deletions &= !!ScopedAXPositionTextLengthCache::current();
++  }
++  void OnAtomicUpdateFinished(AXTree* tree,
++                              bool root_changed,
++                              const std::vector<Change>& changes) override {
++    cached_after_update |= !!ScopedAXPositionTextLengthCache::current();
++  }
++
++  int subtree_deletions = 0;
++  int node_deletions = 0;
++  bool cached_in_deletions = true;
++  bool cached_after_update = false;
++};
++
++// Observers that keep text positions valid measure the text around them before
++// and after a subtree is deleted. They share the lengths in both rounds.
++TEST(AXTreeTest, TextLengthsAreCachedOnlyInDeletionNotifications) {
++  AXTreeUpdate initial_state;
++  initial_state.root_id = 1;
++  initial_state.nodes.resize(3);
++  initial_state.nodes[0].id = 1;
++  initial_state.nodes[0].child_ids = {2, 3};
++  initial_state.nodes[1].id = 2;
++  initial_state.nodes[2].id = 3;
++  AXTree tree(initial_state);
++
++  TextLengthCacheObserver observer;
++  tree.AddObserver(&observer);
++  AXTreeUpdate update;
++  update.nodes.resize(1);
++  update.nodes[0].id = 1;
++  ASSERT_TRUE(tree.Unserialize(update));
++  tree.RemoveObserver(&observer);
++
++  EXPECT_EQ(2, observer.subtree_deletions);
++  EXPECT_EQ(2, observer.node_deletions);
++  EXPECT_TRUE(observer.cached_in_deletions);
++  EXPECT_FALSE(observer.cached_after_update);
++  EXPECT_EQ(nullptr, ScopedAXPositionTextLengthCache::current());
++}
++
+ TEST(AXTreeTest, NoReparentingIfOnlyRemovedAndChangedNotReAdded) {
+   AXNodeData root;
+   root.id = 1;
+diff --git a/engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textrangeprovider_win_unittest.cc b/engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textrangeprovider_win_unittest.cc
+index c81728d66a26ea86b70de9567a486fa7fb521e58..e8bff5de31cdb722939d3f32bd8ed95ba50c9841 100644
+--- a/engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textrangeprovider_win_unittest.cc
++++ b/engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textrangeprovider_win_unittest.cc
+@@ -7,6 +7,7 @@
+ #include <UIAutomationClient.h>
+ #include <UIAutomationCoreApi.h>
+ 
++#include <algorithm>
+ #include <filesystem>
+ #include <memory>
+ #include <utility>
+@@ -6777,6 +6778,94 @@ TEST_F(AXPlatformNodeTextRangeProviderTest,
+   EXPECT_EQ(3, GetEnd(range.Get())->text_offset());
+ }
+ 
++TEST_F(AXPlatformNodeTextRangeProviderTest,
++       TestDeleteSubtreesThatIncludeManyRanges) {
++  // One update deletes the second and the fourth paragraph while a range is
++  // alive on every line. The endpoints on a deleted line must move to the same
++  // offset in the root, or to its end if less text is left there. Ranges on the
++  // other paragraphs must not move.
++  //
++  // ++1 kRootWebArea
++  // ++++2..5 kGenericContainer, each with two kStaticText lines
++  constexpr int kParagraphCount = 4;
++  constexpr int kLinesPerParagraph = 2;
++  // A Hebrew word and an emoji: seven UTF-16 code units, as an emoji takes two.
++  const std::string line_text =
++      "\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D \xF0\x9F\x98\x80";
++  constexpr int kLineLength = 7;
++  constexpr int kRemainingLength =
++      kParagraphCount / 2 * kLinesPerParagraph * kLineLength;
++
++  AXNodeData root;
++  root.id = 1;
++  root.role = ax::mojom::Role::kRootWebArea;
++  std::vector<AXNodeData> paragraphs;
++  std::vector<AXNodeData> lines;
++  for (int i = 0; i < kParagraphCount; ++i) {
++    AXNodeData paragraph;
++    paragraph.id = 2 + i;
++    paragraph.role = ax::mojom::Role::kGenericContainer;
++    for (int j = 0; j < kLinesPerParagraph; ++j) {
++      AXNodeData line;
++      line.id = 100 + i * kLinesPerParagraph + j;
++      line.role = ax::mojom::Role::kStaticText;
++      line.SetName(line_text);
++      paragraph.child_ids.push_back(line.id);
++      lines.push_back(line);
++    }
++    root.child_ids.push_back(paragraph.id);
++    paragraphs.push_back(paragraph);
++  }
++
++  AXTreeUpdate update;
++  AXTreeID tree_id = AXTreeID::CreateNewAXTreeID();
++  update.root_id = root.id;
++  update.tree_data.tree_id = tree_id;
++  update.has_tree_data = true;
++  update.nodes = {root};
++  update.nodes.insert(update.nodes.end(), paragraphs.begin(), paragraphs.end());
++  update.nodes.insert(update.nodes.end(), lines.begin(), lines.end());
++  Init(update);
++
++  AXPlatformNodeWin* owner = static_cast<AXPlatformNodeWin*>(
++      AXPlatformNodeFromNode(GetNodeFromTree(tree_id, root.id)));
++  std::vector<ComPtr<AXPlatformNodeTextRangeProviderWin>> ranges(lines.size());
++  for (size_t i = 0; i < lines.size(); ++i) {
++    const AXNode* line_node = GetTree()->GetFromId(lines[i].id);
++    CreateTextRangeProviderWin(
++        ranges[i], owner,
++        /*start_anchor*/ line_node, /*start_offset*/ 0,
++        /*start_affinity*/ ax::mojom::TextAffinity::kDownstream,
++        /*end_anchor*/ line_node, /*end_offset*/ kLineLength,
++        /*end_affinity*/ ax::mojom::TextAffinity::kDownstream);
++  }
++
++  root.child_ids = {paragraphs[0].id, paragraphs[2].id};
++  AXTreeUpdate deletion;
++  deletion.nodes = {root};
++  ASSERT_TRUE(GetTree()->Unserialize(deletion));
++
++  for (size_t i = 0; i < lines.size(); ++i) {
++    SCOPED_TRACE(i);
++    const int paragraph = static_cast<int>(i) / kLinesPerParagraph;
++    const auto& start = GetStart(ranges[i].Get());
++    const auto& end = GetEnd(ranges[i].Get());
++    if (paragraph % 2 == 0) {
++      EXPECT_EQ(lines[i].id, start->anchor_id());
++      EXPECT_EQ(0, start->text_offset());
++      EXPECT_EQ(lines[i].id, end->anchor_id());
++      EXPECT_EQ(kLineLength, end->text_offset());
++    } else {
++      const int line_start = static_cast<int>(i) * kLineLength;
++      EXPECT_EQ(root.id, start->anchor_id());
++      EXPECT_EQ(std::min(line_start, kRemainingLength), start->text_offset());
++      EXPECT_EQ(root.id, end->anchor_id());
++      EXPECT_EQ(std::min(line_start + kLineLength, kRemainingLength),
++                end->text_offset());
++    }
++  }
++}
++
+ // TODO(schectman) https://github.com/flutter/flutter/issues/117012
+ TEST_F(AXPlatformNodeTextRangeProviderTest,
+        DISABLED_TestDeleteSubtreeWithIgnoredAncestors) {
