@@ -16,8 +16,8 @@ concurrency:
 env:
   CI: 'true'
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
-  OTZARIA_ENGINE_BUILD_SHA: eebeb072a742554c4ebce4ae09158455578afa7b
-  OTZARIA_ENGINE_BUILD_RUN_ID: '46742979921'
+  OTZARIA_ENGINE_BUILD_SHA: 6d5933cd65030228e234b9cae389bf6c4eaf071e
+  OTZARIA_ENGINE_BUILD_RUN_ID: '51327872948'
 
 jobs:
   configuration:
@@ -45,12 +45,12 @@ jobs:
         include:
           - arch: x64
             runner: windows-2022
-            artifactId: '15544901163'
-            artifactSha256: 50450d16a6559360f5433bb77e33ced4231b6a89cbe518c2ebb3392ac8609fa8
+            artifactId: '17663479978'
+            artifactSha256: 87a89d96b8dce74f9ac0822f822b2ace99c251a8e6a492d23b7cf37c41ae73fb
           - arch: arm64
             runner: windows-11-arm
-            artifactId: '15544239216'
-            artifactSha256: 48835269b22bbd70c656dd0a73942df09058ab3def23fb0b04e595d5e11c4f6d
+            artifactId: '17665448714'
+            artifactSha256: 361cb8724e235f0b0395a058d073131bf6e1a7087e2feafe0b4e77c7d7679954
     env:
       OTZARIA_ARCH: ${{ matrix.arch }}
       FLUTTER_HOST_ARCH: ${{ matrix.arch }}
@@ -73,7 +73,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: palmoni5/flutter
-          ref: eebeb072a742554c4ebce4ae09158455578afa7b
+          ref: 6d5933cd65030228e234b9cae389bf6c4eaf071e
           path: engine-source
           fetch-depth: 1
           persist-credentials: false
@@ -118,11 +118,11 @@ jobs:
       matrix:
         include:
           - arch: x64
-            artifactId: '15543954776'
-            artifactSha256: 0f1a216a5ef1ef6a28a468287411dd34b31208bbbf3ac97c555570e9d7320dae
+            artifactId: '17663186126'
+            artifactSha256: b45513fc473f4427ff5fb20ceed06bc5dddea137339f9ab79484b75d85ff6ea5
           - arch: arm64
-            artifactId: '15543964829'
-            artifactSha256: 28dd81e64f824fd2a8f037adc80b36fe3474493c606b7f6433e8a644530271c9
+            artifactId: '17662467529'
+            artifactSha256: 2032c5b54d182e6f7d067363bd0482186df4d0419ae50a0e9f7a65a41e068187
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
