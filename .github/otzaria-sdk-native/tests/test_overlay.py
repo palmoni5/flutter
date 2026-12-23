@@ -50,11 +50,11 @@ class OverlayTests(unittest.TestCase):
         self.framework = self.git("rev-parse", "HEAD")
         self.release = self.sdk / f"bin/cache/artifacts/engine/windows-{arch}-release"
         self.record = self.sdk / f"bin/cache/otzaria-native-candidate/{arch}"
-        self.write("bin/cache/engine.stamp", b"51379e6df48ea8ee7205623b90fe66491cad8df3\n")
+        self.write("bin/cache/engine.stamp", b"6aa67838bbe1e919781ec2a6ce134be17d726f7e\n")
         self.write("bin/cache/windows-sdk.stamp", b"windows artifact cache fixture, not a source SHA\n")
         self.write("bin/cache/dart-sdk.stamp", b"separate Dart cache fixture\n")
         self.write("bin/cache/engine_stamp.json", b'{"content_hash":"fixture-content-hash"}\n')
-        self.write("bin/cache/dart-sdk/version", b"3.14.0\n")
+        self.write("bin/cache/dart-sdk/version", b"3.14.4\n")
         self.write("bin/cache/dart-sdk/bin/dart.exe", pe(arch, b"official dart"))
         self.write("bin/cache/dart-sdk/lib/core/core.dart", b"official dart source\n")
         self.write("bin/cache/artifacts/engine/common/flutter_patched_sdk_product/platform_strong.dill", b"official AOT platform kernel")

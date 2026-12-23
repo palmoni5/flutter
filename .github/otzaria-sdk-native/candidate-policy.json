@@ -4,34 +4,34 @@
   "repository": "palmoni5/flutter",
   "purpose": "combined-sdk-test-candidate",
   "releaseApproval": false,
-  "frameworkRevision": "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626",
-  "compatibilityEngineVersion": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
-  "customEngineSourceCommit": "eebeb072a742554c4ebce4ae09158455578afa7b",
-  "sdkRunId": 46756710289,
-  "engineRunId": 46742979921,
+  "frameworkRevision": "932459a9197a33892760885025edb4db8835c8f8",
+  "compatibilityEngineVersion": "9cd60c2018612c4602571f959abc20236181c996",
+  "customEngineSourceCommit": "4ca13354db3c3077408524535fcc8e00410ed2e6",
+  "sdkRunId": 52811761964,
+  "engineRunId": 52811396129,
   "runtime": {
-    "runId": 46764047660,
-    "workflowCommit": "6d0bad720e83a01daf2ad64257ef7911b011779b",
+    "runId": 52857330246,
+    "workflowCommit": "8a5df54337d0bb008bbc8fcdf942aaca24dc0c88",
     "artifacts": {
       "x64": {
-        "id": 15547899835,
+        "id": 18283754429,
         "name": "otzaria-engine-diagnostic-runtime-x64",
-        "sha256": "856615400813635d03e8e465ea8876b369fd089fc8526a82cabe8c1611820e93"
+        "sha256": "62602b3ba0a804f500b6fa9733b40728e9ae387abde8daa6b8108e4066ce26a2"
       },
       "arm64": {
-        "id": 15550721387,
+        "id": 18284274466,
         "name": "otzaria-engine-diagnostic-runtime-arm64",
-        "sha256": "7b462e779ffe75ac8f9d95022f200cced9cf3c792960a6d27a85e0df6bc282bd"
+        "sha256": "f1572ae7398b9724698dd3f2d4750b95518abbb5173d5e72774f97b7ef178e89"
       }
     }
   },
   "control": {
-    "runId": 46776549666,
-    "workflowCommit": "a84ad2f3118bc572c58b2324d6d6dbe9df88077a",
+    "runId": 52812038296,
+    "workflowCommit": "7e3b2f754c806bfec6b48cab40553a890f5fce9f",
     "artifact": {
-      "id": 15590566810,
+      "id": 18285395379,
       "name": "otzaria-baseline-and-custom-native-x64",
-      "sha256": "45b5d59b000ece6daa70b3a0e835da8a204913bc56b905d0b8fabbfe8f680041"
+      "sha256": "4985c4aec1e688cc5e970da6dc14a2ba6a3bef98d5841defd229b4f0a6ef6b8f"
     },
     "jobName": "Measure baseline then custom x64 (no release gate)"
   },
@@ -40,37 +40,37 @@
       "test": "AXPlatformNodeTextProviderTest.ITextProviderRangeFromChildMultipleChildren",
       "baselineSignature": "c344a2e94af721929d3df5ac046fc967a16218a35e5115f317cf360ccd53731f",
       "customSignature": "bc152c71f58a51bab91aa86e7cf2f542ff8806f509e6cb8c411cc757f9101b14",
-      "assessment": "Reviewed the complete baseline and custom assertion details and XML from run 46776549666 attempt 2. Both GetText results omit the same U+FFFC object replacement character before ok.; expected and actual strings and all failure details are identical except source line 354 versus 409. This is the only failure in each phase, with identical recorded compiler, Windows SDK, runner image and test filters. All 21 required custom regressions passed, including all six KeyboardTest cases after the generated AOT fixture was staged. This is a measured shared baseline failure, not proof of its causal origin; retain it as a failure and permit this test candidate only. The original release gate and releaseApproval=false remain unchanged."
+      "assessment": "Reviewed the complete baseline and custom assertion details and XML from run 52812038296. Both GetText results omit the same U+FFFC object replacement character before ok.; expected and actual strings and all failure details are identical except source line 354 versus 409, and both signatures match the ones reviewed for the previous 3.50.1 engine. This is the only failure in each phase, with identical recorded compiler, Windows SDK, runner image and test filters. All 29 required custom regressions passed, including the AccessibilityBridgeWindows cases, which need the dummy project AOT data staged in release mode. This is a measured shared baseline failure, not proof of its causal origin; retain it as a failure and permit this test candidate only. The original release gate and releaseApproval=false remain unchanged."
     }
   ],
   "architectures": {
     "x64": {
       "sdkArtifact": {
-        "id": 15543954776,
+        "id": 18278796851,
         "name": "otzaria-sdk-windows-x64",
-        "sha256": "0f1a216a5ef1ef6a28a468287411dd34b31208bbbf3ac97c555570e9d7320dae"
+        "sha256": "5f0353506ea0f49185d24ea6449b48240ba6f5d5dce83231619c686aa17a8ddb"
       },
-      "sdkZipSha256": "9c04228d1bbbe34dea0773ce2f09e1ed02adbd15507fa05493da895690667a5d",
+      "sdkZipSha256": "72adfb2fa235fefa5ae047cdfa8a5ee95c658628be1fa808d6657ed1759a9e21",
       "engineArtifact": {
-        "id": 15544901163,
+        "id": 18283950829,
         "name": "otzaria-complete-windows-x64",
-        "sha256": "50450d16a6559360f5433bb77e33ced4231b6a89cbe518c2ebb3392ac8609fa8"
+        "sha256": "6dd8c2d2306cab235a5f421849a3f33a8650369e915ff1696e5765aae8761ded"
       },
-      "engineZipSha256": "185450e137292db5e65ebdd934b07213e2bc413f218b2475d0c6157974b6050f"
+      "engineZipSha256": "ef27e36436708234afab86744aee62aba992475b10d0d06374abf56331363bed"
     },
     "arm64": {
       "sdkArtifact": {
-        "id": 15543964829,
+        "id": 18278007787,
         "name": "otzaria-sdk-windows-arm64",
-        "sha256": "28dd81e64f824fd2a8f037adc80b36fe3474493c606b7f6433e8a644530271c9"
+        "sha256": "9b1ec64e08107bfced51c2733588176fc86c3e5ef30ba1b1c08e632c41555e2f"
       },
-      "sdkZipSha256": "7e60b2b3501d39ef47087a13c77bdd083f917f620ee06b81436e5e3e70f92ce9",
+      "sdkZipSha256": "afebd79fe2199a5688e58eba99adcfdea64159cdb11f215a8fe3db95b32666c9",
       "engineArtifact": {
-        "id": 15544239216,
+        "id": 18283079063,
         "name": "otzaria-complete-windows-arm64",
-        "sha256": "48835269b22bbd70c656dd0a73942df09058ab3def23fb0b04e595d5e11c4f6d"
+        "sha256": "1cdc15769b1449fcfd4aed11a504bc9868a14cbfb0c25d57f13af31558db044d"
       },
-      "engineZipSha256": "557289ae18b0d791d33b3a7cf51888a7df10604e44683732602a34c88240a601"
+      "engineZipSha256": "33e101f20621bb6b4e849bffd6236d75f65bbe4cdb8bafb6033fbbd84bea7916"
     }
   }
 }

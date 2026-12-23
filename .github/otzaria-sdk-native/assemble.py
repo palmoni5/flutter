@@ -340,7 +340,7 @@ def assemble(policy, arch, work, output, control_source):
     internal = sdk / "bin/cache/otzaria-native-candidate"
     shutil.copyfile(evidence / "candidate-gate.json", internal / "candidate-gate.json")
     shutil.copyfile(evidence / "combined-smoke.json", internal / "combined-smoke.json")
-    archive = package_dir / f"flutter-otzaria-3.50.1-windows-{arch}-native-test-candidate.zip"
+    archive = package_dir / f"flutter-otzaria-3.50.4-windows-{arch}-native-test-candidate.zip"
     write_archive(sdk, archive)
     result = {
         "schemaVersion": 1, "purpose": "combined-sdk-test-candidate", "architecture": arch,
