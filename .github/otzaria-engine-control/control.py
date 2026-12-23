@@ -37,9 +37,9 @@ TEST_TARGETS = (
     },
     {
         "target": "flutter_windows_unittests",
-        "filter": "KeyboardTest.*:KeyboardKeyEmbedderHandlerTest.*:EGLManagerTest.*",
+        "filter": "KeyboardTest.*:KeyboardKeyEmbedderHandlerTest.*:EGLManagerTest.*:AccessibilityBridgeWindows.*",
         "requiredTests": ["KeyboardTest.DeadKeyTwiceThenLetter"],
-        "requiredSuites": ["KeyboardTest", "KeyboardKeyEmbedderHandlerTest", "EGLManagerTest"],
+        "requiredSuites": ["KeyboardTest", "KeyboardKeyEmbedderHandlerTest", "EGLManagerTest", "AccessibilityBridgeWindows"],
     },
 )
 
