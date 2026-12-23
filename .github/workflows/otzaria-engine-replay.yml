@@ -1,0 +1,32 @@
+name: Otzaria native test replay
+
+on:
+  push:
+    branches: ['otzaria-engine-replay/**']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  replay:
+    name: Replay ${{ matrix.phase }} native tests
+    if: github.repository == 'palmoni5/flutter'
+    runs-on: windows-2022
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [baseline, custom]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/otzaria-engine-control
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: otzaria-native-control-runtime-${{ matrix.phase }}-x64
+          path: bundle
+          run-id: 51333743354
+          github-token: ${{ github.token }}
+      - run: python .github/otzaria-engine-control/control.py rerun --runtime-bundle bundle --out replay
