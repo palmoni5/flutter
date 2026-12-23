@@ -18,6 +18,9 @@ ROOT = Path(__file__).resolve().parent
 SOURCE_REPOSITORY = "https://github.com/flutter/flutter.git"
 CUSTOM_REPOSITORY = "https://github.com/palmoni5/flutter.git"
 WINDOWS_AOT_FIXTURE = "gen/flutter/shell/platform/windows/assets/app_elf_snapshot.so"
+# accessibility_bridge_windows_unittests.cc hard-codes this dummy project path. A release engine
+# does not start without AOT data there, and every test then dereferences a missing bridge.
+DUMMY_PROJECT_AOT = Path("C:/foo/aot.so")
 WINDOWS_KERNEL_FIXTURE = "gen/flutter/shell/platform/windows/assets/kernel_blob.bin"
 REVISION_FIELDS = (
     "frameworkRevision", "engineSourceRevision", "engineRevision",
@@ -75,6 +78,15 @@ def stage_windows_aot_fixture(build_dir):
         "destination": str(destination.resolve()), "destinationRelativePath": "aot.so",
         "sha256": expected, "sizeBytes": source.stat().st_size, "verified": True,
     }
+
+
+def stage_dummy_project_aot(staged):
+    destination = Path(DUMMY_PROJECT_AOT)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(staged["destination"], destination)
+    if digest(destination) != staged["sha256"]:
+        raise ValueError("The dummy project AOT fixture differs from the generated fixture")
+    return {"destination": str(destination), "sha256": staged["sha256"], "verified": True}
 
 
 def git(source, *args):
@@ -339,6 +351,7 @@ def collect_suites(source, output, report, runner=run_logged, targets=TEST_TARGE
                 report["stage"] = "stage generated Windows AOT fixture"
                 write_json(output / "measurement.json", report)
                 suite["aotFixture"] = stage_windows_aot_fixture(build_dir)
+                suite["dummyProjectAot"] = stage_dummy_project_aot(suite["aotFixture"])
             report["stage"] = f"run {name}"
             write_json(output / "measurement.json", report)
             xml = output / f"{name}.xml"
@@ -490,6 +503,7 @@ def rerun_runtime_bundle(directory, output):
     manifest = restore_runtime_bundle(directory)
     output.mkdir(parents=True, exist_ok=False)
     build_dir = Path(manifest["originalBuildDirectory"])
+    stage_dummy_project_aot(manifest["aotFixture"])
     report = {
         "schemaVersion": 1, "purpose": "native-runtime-remeasurement", "phase": manifest["phase"],
         "target": manifest["target"], "recordedBuild": manifest,

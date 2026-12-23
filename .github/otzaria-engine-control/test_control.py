@@ -31,6 +31,9 @@ class MeasurementGuards(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix="engine-control-test-")
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
+        dummy = mock.patch.object(control, "DUMMY_PROJECT_AOT", self.root / "dummy/aot.so")
+        dummy.start()
+        self.addCleanup(dummy.stop)
         self.target = control.load_target()
         self.xml = self.root / "tests.xml"
 
@@ -134,6 +137,8 @@ class MeasurementGuards(unittest.TestCase):
             self.assertEqual(result["sha256"], control.digest(fixture))
             self.assertEqual(result["sizeBytes"], len(data))
             self.assertTrue(result["verified"])
+            self.assertTrue(control.stage_dummy_project_aot(result)["verified"])
+            self.assertEqual(control.DUMMY_PROJECT_AOT.read_bytes(), data)
             if previous:
                 self.assertNotEqual(previous, result["sha256"])
             previous = result["sha256"]
