@@ -316,6 +316,36 @@
         "engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textrangeprovider_win_unittest.cc"
       ],
       "url": "https://github.com/flutter/flutter/pull/196185"
+    },
+    {
+      "file": "patches/flutter/120-text-split-surrogate-pairs.patch",
+      "pr": null,
+      "title": "Keep the caret out of surrogate pairs and convert unpaired surrogates without crashing",
+      "headRevision": null,
+      "semanticRevisions": [],
+      "upstreamStatus": "custom",
+      "draft": false,
+      "selection": "Otzaria patch for Otzaria/otzaria#8338, related to flutter/flutter#181759.",
+      "dependsOn": [
+        "patches/flutter/020-a11y-visible-ranges-196185.patch"
+      ],
+      "requiredTests": [
+        "TextInputModel.AddTextWithCaretInsideSurrogatePair",
+        "TextInputModel.SelectionEndingInsideSurrogatePairCoversIt",
+        "TextInputModel.ComposingRangeInsideSurrogatePairCoversIt",
+        "TextInputModel.GetTextReplacesUnpairedSurrogate"
+      ],
+      "order": 12,
+      "sha256": "6a192a1b7a58aa0922ab7d7ae7a5a7e8ed09d89be60c846124a1c44466b391f0",
+      "paths": [
+        "engine/src/flutter/fml/string_conversion.cc",
+        "engine/src/flutter/fml/string_conversion.h",
+        "engine/src/flutter/fml/string_conversion_unittests.cc",
+        "engine/src/flutter/shell/platform/common/text_input_model.cc",
+        "engine/src/flutter/shell/platform/common/text_input_model_unittests.cc",
+        "engine/src/flutter/third_party/accessibility/base/string_utils.cc"
+      ],
+      "url": "https://github.com/Otzaria/otzaria/issues/8338"
     }
   ],
   "skia": [
@@ -342,6 +372,33 @@
   ],
   "files": {
     "flutter": [
+      {
+        "path": "engine/src/flutter/fml/string_conversion.cc",
+        "baseGitBlob": "e2f62c0fb117e2d33937861ee3292d3458a39982",
+        "baseSha256": "3e9771e65a41d9a10e096d34ac85287bef23610d8783112444b7e479af78f813",
+        "frameworkTagGitBlob": "e2f62c0fb117e2d33937861ee3292d3458a39982",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "2455d34ac946dcb813c3796d132c81a749dc7d47",
+        "patchedSha256": "6f35f391bc07e1d7a38005338b87430478114ba839e0c855407ad1859d32d239"
+      },
+      {
+        "path": "engine/src/flutter/fml/string_conversion.h",
+        "baseGitBlob": "48fb450a577d3c9d8abf641fb2376149f2920afc",
+        "baseSha256": "4933a35da3d9a02722bf4dd57162a93bc9d79d655b5f1fc90f10fb97f25e9112",
+        "frameworkTagGitBlob": "48fb450a577d3c9d8abf641fb2376149f2920afc",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "8f815d96cda71595ccc4c8531207948b0e4a67ba",
+        "patchedSha256": "1762188e761425f572bf1e54eef7b82c7cf1a167f419f4423a65de77049e1846"
+      },
+      {
+        "path": "engine/src/flutter/fml/string_conversion_unittests.cc",
+        "baseGitBlob": "2369e4b39e6a95853c8ba73cd0852229aaaf3829",
+        "baseSha256": "0a2cd59f6ae689765e2d2863742056b21a4454ae976ac658188106d5f0f21d97",
+        "frameworkTagGitBlob": "2369e4b39e6a95853c8ba73cd0852229aaaf3829",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "e9db1b79058a00e28148965b8743888273db03c8",
+        "patchedSha256": "4e532776bf844812bd648c38759492d864bfd457aa22639163fb2d487d7a7bab"
+      },
       {
         "path": "engine/src/flutter/shell/platform/common/accessibility_bridge.cc",
         "baseGitBlob": "e4cda5b14add1633293df632d95ab525c20bdba3",
@@ -377,6 +434,24 @@
         "frameworkTagMatchesEngineBase": true,
         "patchedGitBlob": "dc615c2cd2014285b60b019b601ec3b1e38bc69b",
         "patchedSha256": "0a634ec1e25a142252307056cb1557c627759469207bce68947d4a71e4d9ea50"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/common/text_input_model.cc",
+        "baseGitBlob": "a7f32f823ce89bca98215781ec1100a7a8b7ed3b",
+        "baseSha256": "4fe01abdcaed365e40aefac44ca18d6e82709edaa910a09a925ba99e1eb4d46d",
+        "frameworkTagGitBlob": "a7f32f823ce89bca98215781ec1100a7a8b7ed3b",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "1a75f7d9b3b2f031a438a59bed0d05c3a2479df3",
+        "patchedSha256": "630b84516c8bfbe2db3710bc911d39f130673f62c0589cf7c889230176314cb2"
+      },
+      {
+        "path": "engine/src/flutter/shell/platform/common/text_input_model_unittests.cc",
+        "baseGitBlob": "e8673c4483b2a52644b619638ef7a8378aa6dd76",
+        "baseSha256": "626b137074ac1766f8f2acaf9dccd05d2a6bc8de3816735efb6affe1735944fc",
+        "frameworkTagGitBlob": "e8673c4483b2a52644b619638ef7a8378aa6dd76",
+        "frameworkTagMatchesEngineBase": true,
+        "patchedGitBlob": "c5fc61797b78cfa78ddcdf4966b5e0b6f0587d6d",
+        "patchedSha256": "1b0805f6182e519e2c565527252a654183fc0c44cd84888781dabe4565efd866"
       },
       {
         "path": "engine/src/flutter/shell/platform/windows/accessibility_bridge_windows_unittests.cc",
@@ -555,8 +630,8 @@
         "baseSha256": "faf95ff2492b84465bc4b78d95525e65d0358c65953ef3159c691c4967c495ad",
         "frameworkTagGitBlob": "03c67ee0077468af69337a800ba16c429a00076d",
         "frameworkTagMatchesEngineBase": true,
-        "patchedGitBlob": "d8992390ca767e2864dab32461fe09864780a909",
-        "patchedSha256": "aecf89846774dc738f6aa979825c3bb5410594bf479efd7c9561e639eda30d05"
+        "patchedGitBlob": "2500f41ab689d8b3bf6ccf507a2397e7925df888",
+        "patchedSha256": "286b5babae2a9ba621d4957055e82d0b7a476b4ef88fb2effe0079245f3cc0bc"
       },
       {
         "path": "engine/src/flutter/third_party/accessibility/base/string_utils.h",
@@ -608,7 +683,7 @@
     "sequentialPatchApplication": "passed",
     "whitespacePolicy": "error-all",
     "requiredRegressionDeclarations": "passed",
-    "requiredRegressionDeclarationCount": 26,
+    "requiredRegressionDeclarationCount": 30,
     "nativeCompilation": "not-run",
     "nativeTests": "not-run",
     "runtimeTests": "not-run",
@@ -618,13 +693,17 @@
     {
       "gn": "//flutter/shell/platform/common:common_cpp_unittests",
       "binary": "common_cpp_unittests.exe",
-      "filter": "AccessibilityBridgeTest.*",
+      "filter": "AccessibilityBridgeTest.*:TextInputModel.*",
       "requiredTests": [
         "AccessibilityBridgeTest.CanReparentNodeInsideReparentedSubtree",
         "AccessibilityBridgeTest.CopiesSemanticsFlags",
         "AccessibilityBridgeTest.AppliesUpdatesAfterRejectedUpdate",
         "AccessibilityBridgeTest.IgnoresNodeWithoutParentWhenCheckingReparenting",
-        "AccessibilityBridgeTest.RejectedUpdateDropsDelegatesOfDestroyedNodes"
+        "AccessibilityBridgeTest.RejectedUpdateDropsDelegatesOfDestroyedNodes",
+        "TextInputModel.AddTextWithCaretInsideSurrogatePair",
+        "TextInputModel.SelectionEndingInsideSurrogatePairCoversIt",
+        "TextInputModel.ComposingRangeInsideSurrogatePairCoversIt",
+        "TextInputModel.GetTextReplacesUnpairedSurrogate"
       ]
     },
     {
