@@ -15,15 +15,15 @@ import tempfile
 import zipfile
 
 
-SOURCE_REVISION = "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626"
-REPLAYED_SOURCE_TREE = "2c6be9b85410a74ce063d2d0f97d95b00ba286ff"
+SOURCE_REVISION = "932459a9197a33892760885025edb4db8835c8f8"
+REPLAYED_SOURCE_TREE = "f711824ab1e41d32d9d1439cdabffc1a86cac539"
 BASE = {
-    "flutterVersion": "3.50.1",
-    "frameworkRevision": "ae9b586f34a8443573f82ef57c3bf914a908cbf7",
-    "engineArtifactRevision": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
-    "engineGitRevision": "4d35714800b9266b6693a58e1225ecd7e9e45ed7",
-    "engineContentHash": "51379e6df48ea8ee7205623b90fe66491cad8df3",
-    "dartSdkVersion": "3.14.0",
+    "flutterVersion": "3.50.4",
+    "frameworkRevision": "fd84ba6db81a704a5cc59ea539c3ecc244c930b3",
+    "engineArtifactRevision": "9cd60c2018612c4602571f959abc20236181c996",
+    "engineGitRevision": "9cd60c2018612c4602571f959abc20236181c996",
+    "engineContentHash": "6aa67838bbe1e919781ec2a6ce134be17d726f7e",
+    "dartSdkVersion": "3.14.4",
 }
 WINDOWS_CONFIG = {"core.autocrlf": "false", "core.eol": "lf", "core.symlinks": "false"}
 # Git blob IDs were read at SOURCE_REVISION, rather than trusted from the artifact.
@@ -39,8 +39,8 @@ TRACKED_LINKS = {
 }
 SMALL_LIMIT = 256 * 1024
 PE_MACHINES = {"x64": 0x8664, "arm64": 0xAA64}
-ARTIFACT_IDS = {"x64": 17663186126, "arm64": 17662467529}
-PRODUCER_RUN = 46756710289
+ARTIFACT_IDS = {"x64": 18278796851, "arm64": 18278007787}
+PRODUCER_RUN = 52811761964
 
 
 def require(condition, message):
@@ -92,7 +92,7 @@ def verify_metadata(evidence, source, arch, expected_source):
     expected_links = [{"path": path, **record} for path, record in TRACKED_LINKS.items()]
     require(isinstance(links, list) and len(links) == len(expected_links)
             and all(link in links for link in expected_links), "Tracked-link evidence differs from the pinned Git blobs")
-    require(evidence.get("nativeEngine") == "official-3.50.1; custom Windows engine is a separate validated artifact",
+    require(evidence.get("nativeEngine") == "official-3.50.4; custom Windows engine is a separate validated artifact",
             "The SDK evidence must identify its official native engine")
 
 
@@ -220,7 +220,7 @@ def extract(artifact_dir, arch, expected_source, output):
         download_receipt = {"file": "download-identity.json", "sha256": sha256(download_bytes),
                             "artifactId": ARTIFACT_IDS[arch], "originalRunId": PRODUCER_RUN,
                             "scope": "Outer artifact integrity verified by the separate downloader"}
-    archive_name = f"flutter-otzaria-3.50.1-windows-{arch}.zip"
+    archive_name = f"flutter-otzaria-3.50.4-windows-{arch}.zip"
     names = (f"sdk-evidence-windows-{arch}.json", "source-evidence.json", archive_name + ".sha256")
     raw = {name: small_file(artifact_dir / name) for name in names}
     evidence, source = checked_json(raw[names[0]]), checked_json(raw[names[1]])

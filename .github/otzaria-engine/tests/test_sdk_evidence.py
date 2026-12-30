@@ -54,7 +54,7 @@ class SdkEvidenceTests(unittest.TestCase):
 
     def fixture(self, arch="x64"):
         self.arch = arch
-        self.archive = self.artifact / f"flutter-otzaria-3.50.1-windows-{arch}.zip"
+        self.archive = self.artifact / f"flutter-otzaria-3.50.4-windows-{arch}.zip"
         self.evidence_path = self.artifact / f"sdk-evidence-windows-{arch}.json"
         self.source = {"frameworkRevision": sdk.SOURCE_REVISION, "replayedSourceTree": sdk.REPLAYED_SOURCE_TREE,
                        "base": copy.deepcopy(sdk.BASE)}
@@ -64,7 +64,7 @@ class SdkEvidenceTests(unittest.TestCase):
             "smokeBuild": {"architecture": arch, "mode": "release", "sha256": "7" * 64},
             "windowsCheckout": {"localGitConfiguration": sdk.WINDOWS_CONFIG.copy(),
                                 "trackedSymlinks": [{"path": path, **record} for path, record in sdk.TRACKED_LINKS.items()]},
-            "nativeEngine": "official-3.50.1; custom Windows engine is a separate validated artifact",
+            "nativeEngine": "official-3.50.4; custom Windows engine is a separate validated artifact",
         }
         self.members = {
             "flutter/.git/HEAD": (sdk.SOURCE_REVISION + "\n").encode(),
@@ -163,7 +163,7 @@ class SdkEvidenceTests(unittest.TestCase):
                      lambda: self.evidence.update(replayedSourceTree="0" * 40),
                      lambda: self.evidence["sdkVersion"].update(frameworkRevision="0" * 40),
                      lambda: self.evidence["sdkVersion"].update(engineRevision="0" * 40),
-                     lambda: self.evidence["sdkVersion"].update(dartSdkVersion="3.14.00"),
+                     lambda: self.evidence["sdkVersion"].update(dartSdkVersion="3.14.40"),
                      lambda: self.source["base"].update(engineContentHash="0" * 40)]
         for mutate in mutations:
             self.fixture()

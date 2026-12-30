@@ -16,8 +16,8 @@ concurrency:
 env:
   CI: 'true'
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
-  OTZARIA_ENGINE_BUILD_SHA: 6d5933cd65030228e234b9cae389bf6c4eaf071e
-  OTZARIA_ENGINE_BUILD_RUN_ID: '51327872948'
+  OTZARIA_ENGINE_BUILD_SHA: 4ca13354db3c3077408524535fcc8e00410ed2e6
+  OTZARIA_ENGINE_BUILD_RUN_ID: '52811396129'
 
 jobs:
   configuration:
@@ -45,12 +45,12 @@ jobs:
         include:
           - arch: x64
             runner: windows-2022
-            artifactId: '17663479978'
-            artifactSha256: 87a89d96b8dce74f9ac0822f822b2ace99c251a8e6a492d23b7cf37c41ae73fb
+            artifactId: '18283950829'
+            artifactSha256: 6dd8c2d2306cab235a5f421849a3f33a8650369e915ff1696e5765aae8761ded
           - arch: arm64
             runner: windows-11-arm
-            artifactId: '17665448714'
-            artifactSha256: 361cb8724e235f0b0395a058d073131bf6e1a7087e2feafe0b4e77c7d7679954
+            artifactId: '18283079063'
+            artifactSha256: 1cdc15769b1449fcfd4aed11a504bc9868a14cbfb0c25d57f13af31558db044d
     env:
       OTZARIA_ARCH: ${{ matrix.arch }}
       FLUTTER_HOST_ARCH: ${{ matrix.arch }}
@@ -73,13 +73,13 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: palmoni5/flutter
-          ref: 6d5933cd65030228e234b9cae389bf6c4eaf071e
+          ref: 4ca13354db3c3077408524535fcc8e00410ed2e6
           path: engine-source
           fetch-depth: 1
           persist-credentials: false
       - name: Fetch the two exact official source revisions
         shell: bash
-        run: git -C engine-source fetch --no-tags --depth=1 https://github.com/flutter/flutter.git 4d35714800b9266b6693a58e1225ecd7e9e45ed7 ae9b586f34a8443573f82ef57c3bf914a908cbf7
+        run: git -C engine-source fetch --no-tags --depth=1 https://github.com/flutter/flutter.git 9cd60c2018612c4602571f959abc20236181c996 fd84ba6db81a704a5cc59ea539c3ecc244c930b3
       - name: Download the exact original engine ZIP and enforce its SHA256 before extraction
         env:
           GH_TOKEN: ${{ github.token }}
@@ -118,11 +118,11 @@ jobs:
       matrix:
         include:
           - arch: x64
-            artifactId: '17663186126'
-            artifactSha256: b45513fc473f4427ff5fb20ceed06bc5dddea137339f9ab79484b75d85ff6ea5
+            artifactId: '18278796851'
+            artifactSha256: 5f0353506ea0f49185d24ea6449b48240ba6f5d5dce83231619c686aa17a8ddb
           - arch: arm64
-            artifactId: '17662467529'
-            artifactSha256: 2032c5b54d182e6f7d067363bd0482186df4d0419ae50a0e9f7a65a41e068187
+            artifactId: '18278007787'
+            artifactSha256: 9b1ec64e08107bfced51c2733588176fc86c3e5ef30ba1b1c08e632c41555e2f
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -135,12 +135,12 @@ jobs:
           EXPECTED_ARTIFACT_SHA256: ${{ matrix.artifactSha256 }}
           SDK_ARCH: ${{ matrix.arch }}
         run: |
-          python3 .github/otzaria-engine/download_artifact.py --artifact-id "$EXPECTED_ARTIFACT_ID" --artifact-name "otzaria-sdk-windows-$SDK_ARCH" --run-id 46756710289 --source-sha 2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626 --sha256 "$EXPECTED_ARTIFACT_SHA256" --output sdk-artifact --evidence sdk-small-evidence/download-identity.json
+          python3 .github/otzaria-engine/download_artifact.py --artifact-id "$EXPECTED_ARTIFACT_ID" --artifact-name "otzaria-sdk-windows-$SDK_ARCH" --run-id 52811761964 --source-sha 932459a9197a33892760885025edb4db8835c8f8 --sha256 "$EXPECTED_ARTIFACT_SHA256" --output sdk-artifact --evidence sdk-small-evidence/download-identity.json
       - name: Verify archive provenance and retain only small evidence files
         env:
           SDK_ARCH: ${{ matrix.arch }}
         run: |
-          python3 .github/otzaria-engine/extract_sdk_evidence.py --artifact-dir sdk-artifact --arch "$SDK_ARCH" --expected-source 2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626 --output sdk-small-evidence
+          python3 .github/otzaria-engine/extract_sdk_evidence.py --artifact-dir sdk-artifact --arch "$SDK_ARCH" --expected-source 932459a9197a33892760885025edb4db8835c8f8 --output sdk-small-evidence
       - name: Upload the small SDK evidence without copying the SDK archive
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
