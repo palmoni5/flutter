@@ -1,0 +1,170 @@
+diff --git a/packages/flutter/lib/src/widgets/_selectable_text_group.dart b/packages/flutter/lib/src/widgets/_selectable_text_group.dart
+index 60711fcf41bd91421f8225859e952c83fa4e0c16..0e11b88292c8889448d6822acb71dad21e5d56cd 100644
+--- a/packages/flutter/lib/src/widgets/_selectable_text_group.dart
++++ b/packages/flutter/lib/src/widgets/_selectable_text_group.dart
+@@ -95,6 +95,44 @@ class _SelectableTextContainerDelegate extends StaticSelectionContainerDelegate
+   final ValueGetter<RenderParagraph> _paragraph;
+   RenderParagraph get paragraph => _paragraph();
+ 
++  final Map<bool, Offset> _localSelectionEdges = <bool, Offset>{};
++
++  @override
++  void updateLastSelectionEdgeLocation({
++    required Offset globalSelectionEdgeLocation,
++    required bool forEnd,
++  }) {
++    if (paragraph.attached) {
++      _localSelectionEdges[forEnd] = paragraph.globalToLocal(globalSelectionEdgeLocation);
++    }
++    super.updateLastSelectionEdgeLocation(
++      globalSelectionEdgeLocation: globalSelectionEdgeLocation,
++      forEnd: forEnd,
++    );
++  }
++
++  @override
++  void clearInternalSelectionState() {
++    _localSelectionEdges.clear();
++    super.clearInternalSelectionState();
++  }
++
++  @override
++  void didChangeSelectables() {
++    // The group survives text updates, but its paragraph fragments may be
++    // replaced. Replay selection edges relative to the paragraph's current
++    // position so scrolling before an update does not select different text.
++    if (paragraph.attached) {
++      _localSelectionEdges.forEach((bool forEnd, Offset edge) {
++        super.updateLastSelectionEdgeLocation(
++          globalSelectionEdgeLocation: paragraph.localToGlobal(edge),
++          forEnd: forEnd,
++        );
++      });
++    }
++    super.didChangeSelectables();
++  }
++
+   @override
+   Matrix4 getTransformFrom(Selectable child) => child.getTransformTo(paragraph);
+ 
+diff --git a/packages/flutter/test/widgets/selectable_region_test.dart b/packages/flutter/test/widgets/selectable_region_test.dart
+index fdcb1f8f38338219a3670c3a15ccebbb75178c0d..f7ea7e1a07ed8a437148376f39e9b8cca67d48e2 100644
+--- a/packages/flutter/test/widgets/selectable_region_test.dart
++++ b/packages/flutter/test/widgets/selectable_region_test.dart
+@@ -4397,6 +4397,116 @@ void main() {
+         }
+       });
+ 
++      for (final TextDirection direction in TextDirection.values) {
++        for (final bool hasSelectablePlaceholder in <bool>[false, true]) {
++          for (final bool moveOffscreen in <bool>[false, true]) {
++            testWidgets('partial selection survives scroll and text rebuild: $direction, '
++                'selectable placeholder $hasSelectablePlaceholder, offscreen $moveOffscreen', (
++              WidgetTester tester,
++            ) async {
++              final scroll = ScrollController(initialScrollOffset: 150);
++              addTearDown(scroll.dispose);
++              final suffix = ValueNotifier<String>('');
++              addTearDown(suffix.dispose);
++              final bool isRtl = direction == TextDirection.rtl;
++              final String before = isRtl ? 'אלף בית ' : 'alpha beta ';
++              final String middle = isRtl ? ' גימל דלת ' : ' bravo delta ';
++              final String after = isRtl ? ' הא וו' : ' omega end';
++              final String expected = isRtl ? 'מל ד' : 'avo d';
++              selectedContent = null;
++              await tester.pumpWidget(
++                TestWidgetsApp(
++                  home: Align(
++                    alignment: Alignment.topLeft,
++                    child: SizedBox(
++                      width: 700,
++                      height: 240,
++                      child: SingleChildScrollView(
++                        controller: scroll,
++                        child: _selectableRegion(
++                          onSelectionChanged: (SelectedContent? content) =>
++                              selectedContent = content,
++                          child: Column(
++                            crossAxisAlignment: CrossAxisAlignment.stretch,
++                            children: <Widget>[
++                              const SizedBox(height: 200),
++                              ValueListenableBuilder<String>(
++                                valueListenable: suffix,
++                                builder: (BuildContext context, String value, Widget? child) {
++                                  return RichText(
++                                    key: richTextKey,
++                                    textDirection: direction,
++                                    selectionRegistrar: SelectionContainer.maybeOf(context),
++                                    selectionColor: const Color(0x660000FF),
++                                    text: TextSpan(
++                                      style: const TextStyle(fontSize: 20),
++                                      children: <InlineSpan>[
++                                        TextSpan(text: before),
++                                        WidgetSpan(
++                                          child: hasSelectablePlaceholder
++                                              ? const Text('inline')
++                                              : const SizedBox(width: 20, height: 10),
++                                        ),
++                                        TextSpan(text: middle),
++                                        const WidgetSpan(child: SizedBox(width: 20, height: 10)),
++                                        TextSpan(text: '$after$value'),
++                                      ],
++                                    ),
++                                  );
++                                },
++                              ),
++                              const SizedBox(height: 800),
++                            ],
++                          ),
++                        ),
++                      ),
++                    ),
++                  ),
++                ),
++              );
++              await tester.pumpAndSettle();
++              final RenderParagraph paragraph = tester.renderObject<RenderParagraph>(
++                find.byKey(richTextKey),
++              );
++              final int start = paragraph.text.toPlainText().indexOf(expected);
++              final TestGesture gesture = await tester.startGesture(
++                textOffsetToPosition(paragraph, start),
++                kind: PointerDeviceKind.mouse,
++              );
++              addTearDown(gesture.removePointer);
++              await tester.pump();
++              await gesture.moveTo(textOffsetToPosition(paragraph, start + expected.length));
++              await gesture.up();
++              await tester.pumpAndSettle();
++              expect(selectedContent?.plainText, expected);
++
++              scroll.jumpTo(moveOffscreen ? 350 : 0);
++              await tester.pumpAndSettle();
++              expect(selectedContent?.plainText, expected);
++              suffix.value = ' more';
++              await tester.pumpAndSettle();
++              expect(selectedContent?.plainText, expected);
++              expect(
++                paragraph.selections,
++                contains(TextSelection(baseOffset: start, extentOffset: start + expected.length)),
++              );
++
++              scroll.jumpTo(150);
++              await tester.pumpAndSettle();
++              expect(selectedContent?.plainText, expected);
++              tester.state<SelectableRegionState>(find.byType(SelectableRegion)).clearSelection();
++              await tester.pumpAndSettle();
++              expect(selectedContent, isNull);
++              scroll.jumpTo(0);
++              suffix.value = ' more again';
++              await tester.pumpAndSettle();
++              expect(selectedContent, isNull);
++              expect(paragraph.selections, isEmpty);
++            });
++          }
++        }
++      }
++
+       // The second paragraph of issueSpans spans offsets 6 to 33.
+       void expectSecondIssueParagraphSelected(WidgetTester tester, RenderParagraph paragraph) {
+         expect(paragraph.selections, const <TextSelection>[

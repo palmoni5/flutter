@@ -1,0 +1,200 @@
+diff --git a/packages/flutter/lib/src/widgets/selectable_region.dart b/packages/flutter/lib/src/widgets/selectable_region.dart
+--- a/packages/flutter/lib/src/widgets/selectable_region.dart
++++ b/packages/flutter/lib/src/widgets/selectable_region.dart
+@@ -1625,13 +1625,19 @@ class SelectableRegionState extends State<SelectableRegion>
+   }
+ 
+   bool? _adjustingSelectionEnd;
+-  bool _determineIsAdjustingSelectionEnd(bool forward) {
++
++  // Returns null if it cannot be determined because a selection edge has no
++  // location, for example when it is scrolled out of view.
++  bool? _determineIsAdjustingSelectionEnd(bool forward) {
+     if (_adjustingSelectionEnd != null) {
+-      return _adjustingSelectionEnd!;
++      return _adjustingSelectionEnd;
++    }
++    final SelectionPoint? start = _selectionDelegate.value.startSelectionPoint;
++    final SelectionPoint? end = _selectionDelegate.value.endSelectionPoint;
++    if (start == null || end == null) {
++      return null;
+     }
+     final bool isReversed;
+-    final SelectionPoint start = _selectionDelegate.value.startSelectionPoint!;
+-    final SelectionPoint end = _selectionDelegate.value.endSelectionPoint!;
+     if (start.localPosition.dy > end.localPosition.dy) {
+       isReversed = true;
+     } else if (start.localPosition.dy < end.localPosition.dy) {
+@@ -1648,12 +1654,12 @@ class SelectableRegionState extends State<SelectableRegion>
+     if (!_selectionDelegate.value.hasSelection) {
+       return;
+     }
++    final bool? isEnd = _determineIsAdjustingSelectionEnd(forward);
++    if (isEnd == null) {
++      return;
++    }
+     _selectable?.dispatchSelectionEvent(
+-      GranularlyExtendSelectionEvent(
+-        forward: forward,
+-        isEnd: _determineIsAdjustingSelectionEnd(forward),
+-        granularity: granularity,
+-      ),
++      GranularlyExtendSelectionEvent(forward: forward, isEnd: isEnd, granularity: granularity),
+     );
+     _updateSelectedContentIfNeeded();
+     _selectionStatusNotifier.value = SelectableRegionSelectionStatus.changing;
+@@ -1666,18 +1672,24 @@ class SelectableRegionState extends State<SelectableRegion>
+     if (!_selectionDelegate.value.hasSelection) {
+       return;
+     }
+-    final bool adjustingSelectionExtend = _determineIsAdjustingSelectionEnd(forward);
+-    final SelectionPoint baseLinePoint = adjustingSelectionExtend
+-        ? _selectionDelegate.value.endSelectionPoint!
+-        : _selectionDelegate.value.startSelectionPoint!;
+-    _directionalHorizontalBaseline ??= baseLinePoint.localPosition.dx;
++    final bool? adjustingSelectionExtend = _determineIsAdjustingSelectionEnd(forward);
++    if (adjustingSelectionExtend == null) {
++      return;
++    }
++    final SelectionPoint? baseLinePoint = adjustingSelectionExtend
++        ? _selectionDelegate.value.endSelectionPoint
++        : _selectionDelegate.value.startSelectionPoint;
++    _directionalHorizontalBaseline ??= baseLinePoint?.localPosition.dx;
++    if (_directionalHorizontalBaseline == null) {
++      return;
++    }
+     final Offset globalSelectionPointOffset = MatrixUtils.transformPoint(
+       context.findRenderObject()!.getTransformTo(null),
+       Offset(_directionalHorizontalBaseline!, 0),
+     );
+     _selectable?.dispatchSelectionEvent(
+       DirectionallyExtendSelectionEvent(
+-        isEnd: _adjustingSelectionEnd!,
++        isEnd: adjustingSelectionExtend,
+         direction: forward
+             ? SelectionExtendDirection.nextLine
+             : SelectionExtendDirection.previousLine,
+diff --git a/packages/flutter/test/widgets/selectable_region_test.dart b/packages/flutter/test/widgets/selectable_region_test.dart
+--- a/packages/flutter/test/widgets/selectable_region_test.dart
++++ b/packages/flutter/test/widgets/selectable_region_test.dart
+@@ -6498,6 +6498,120 @@ void main() {
+     expect(content!.plainText, 'Ho');
+   });
+ 
++  group('keyboard selection with an edge scrolled out of view', () {
++    const activators = <String, SingleActivator>{
++      'down': SingleActivator(LogicalKeyboardKey.arrowDown, shift: true),
++      'up': SingleActivator(LogicalKeyboardKey.arrowUp, shift: true),
++      'right': SingleActivator(LogicalKeyboardKey.arrowRight, shift: true),
++      'left': SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true),
++    };
++
++    // Selects 'Line 0' through 'Line [lastLine]' and reports every selection change.
++    Future<ValueGetter<String?>> selectLines(
++      WidgetTester tester,
++      ScrollController controller, {
++      required int lastLine,
++    }) async {
++      SelectedContent? content;
++      await tester.pumpWidget(
++        TestWidgetsApp(
++          home: _selectableRegion(
++            onSelectionChanged: (SelectedContent? selectedContent) => content = selectedContent,
++            child: ListView.builder(
++              controller: controller,
++              itemExtent: 40,
++              itemCount: 100,
++              itemBuilder: (BuildContext context, int index) => Text('Line $index'),
++            ),
++          ),
++        ),
++      );
++      final TestGesture gesture = await tester.startGesture(
++        tester.getTopLeft(find.text('Line 0')),
++        kind: PointerDeviceKind.mouse,
++      );
++      addTearDown(gesture.removePointer);
++      await tester.pump();
++      await gesture.moveTo(tester.getBottomRight(find.text('Line $lastLine')));
++      await gesture.up();
++      await tester.pump();
++      expect(
++        content!.plainText,
++        List<String>.generate(lastLine + 1, (int index) => 'Line $index').join(),
++      );
++      return () => content?.plainText;
++    }
++
++    for (final MapEntry<String, SingleActivator>(key: String name, value: SingleActivator activator)
++        in activators.entries) {
++      testWidgets('shift + $name does nothing when both edges are out of view', (
++        WidgetTester tester,
++      ) async {
++        final controller = ScrollController();
++        addTearDown(controller.dispose);
++        final ValueGetter<String?> selectedText = await selectLines(
++          tester,
++          controller,
++          lastLine: 2,
++        );
++
++        // The selected items are kept alive but no longer painted, so the
++        // selection has no start or end point.
++        controller.jumpTo(2000);
++        await tester.pump();
++
++        await sendKeyCombination(tester, activator);
++        await tester.pump();
++        expect(tester.takeException(), isNull);
++        expect(selectedText(), 'Line 0Line 1Line 2');
++      });
++
++      testWidgets('shift + $name does not throw when only the start is out of view', (
++        WidgetTester tester,
++      ) async {
++        final controller = ScrollController();
++        addTearDown(controller.dispose);
++        final ValueGetter<String?> selectedText = await selectLines(
++          tester,
++          controller,
++          lastLine: 13,
++        );
++        final String? before = selectedText();
++
++        // 'Line 0' is past the cache extent; 'Line 13' is still visible.
++        controller.jumpTo(400);
++        await tester.pump();
++
++        await sendKeyCombination(tester, activator);
++        await tester.pump();
++        expect(tester.takeException(), isNull);
++        expect(selectedText(), before);
++      });
++    }
++
++    testWidgets('shift + down keeps extending after the edges scroll out of view', (
++      WidgetTester tester,
++    ) async {
++      final controller = ScrollController();
++      addTearDown(controller.dispose);
++      final ValueGetter<String?> selectedText = await selectLines(tester, controller, lastLine: 2);
++
++      // Decides which edge moves and records the horizontal baseline.
++      await sendKeyCombination(tester, activators['down']!);
++      await tester.pump();
++      final String? before = selectedText();
++      expect(before, isNot('Line 0Line 1Line 2'));
++
++      controller.jumpTo(2000);
++      await tester.pump();
++
++      await sendKeyCombination(tester, activators['down']!);
++      await tester.pump();
++      expect(tester.takeException(), isNull);
++      expect(selectedText(), isNot(before));
++    });
++  });
++
+   group('BrowserContextMenu', () {
+     setUp(() async {
+       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(

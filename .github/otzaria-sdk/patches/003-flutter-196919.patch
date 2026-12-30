@@ -1,0 +1,1804 @@
+diff --git a/packages/flutter/lib/src/widgets/_selectable_text_group.dart b/packages/flutter/lib/src/widgets/_selectable_text_group.dart
+new file mode 100644
+--- /dev/null
++++ b/packages/flutter/lib/src/widgets/_selectable_text_group.dart
+@@ -0,0 +1,536 @@
++// Copyright 2014 The Flutter Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++/// @docImport 'basic.dart';
++/// @docImport 'text.dart';
++/// @docImport 'widget_span.dart';
++library;
++
++import 'dart:math';
++
++import 'package:flutter/foundation.dart';
++import 'package:flutter/rendering.dart';
++
++import 'selectable_region.dart';
++
++// In practice some selectables like widgetspan shift several pixels. So when
++// the vertical position diff is within the threshold, compare the horizontal
++// position to make the compareScreenOrder function more robust.
++const double _kSelectableVerticalComparingThreshold = 3.0;
++
++/// A [Selectable] that makes a [RenderParagraph] and the [Selectable]s in its
++/// [WidgetSpan]s selectable as one piece of text.
++///
++/// A [RenderParagraph] splits its text into one [Selectable] per run of text
++/// between placeholders. [RichText] registers those, and the [Selectable]s of
++/// its [WidgetSpan] children, with [delegate] instead of its
++/// [RichText.selectionRegistrar], and registers this group with the
++/// [RichText.selectionRegistrar].
++class SelectableTextGroup extends _SelectableTextGroupBase with Selectable, SelectionRegistrant {
++  /// Creates a group for the [RenderParagraph] returned by `paragraph`.
++  SelectableTextGroup(ValueGetter<RenderParagraph> paragraph)
++    : _paragraph = paragraph,
++      delegate = _SelectableTextContainerDelegate(paragraph);
++
++  final ValueGetter<RenderParagraph> _paragraph;
++
++  /// The [SelectionRegistrar] for the [Selectable]s of the paragraph and of
++  /// its [WidgetSpan] children.
++  final StaticSelectionContainerDelegate delegate;
++
++  @override
++  SelectionGeometry get value => delegate.value;
++
++  @override
++  void addListener(VoidCallback listener) => delegate.addListener(listener);
++
++  @override
++  void removeListener(VoidCallback listener) => delegate.removeListener(listener);
++
++  @override
++  void pushHandleLayers(LayerLink? startHandle, LayerLink? endHandle) {
++    delegate.pushHandleLayers(startHandle, endHandle);
++  }
++
++  @override
++  SelectedContent? getSelectedContent() => delegate.getSelectedContent();
++
++  @override
++  SelectedContentRange? getSelection() => delegate.getSelection();
++
++  @override
++  SelectionResult dispatchSelectionEvent(SelectionEvent event) {
++    return delegate.dispatchSelectionEvent(event);
++  }
++
++  @override
++  int get contentLength => delegate.contentLength;
++
++  @override
++  Matrix4 getTransformTo(RenderObject? ancestor) => _paragraph().getTransformTo(ancestor);
++
++  @override
++  Size get size => _paragraph().size;
++
++  @override
++  List<Rect> get boundingBoxes => <Rect>[_paragraph().paintBounds];
++
++  @override
++  void dispose() {
++    super.dispose();
++    delegate.dispose();
++  }
++}
++
++// Selectable.dispose is abstract and SelectionRegistrant.dispose calls
++// super.dispose, so the mixins need a concrete dispose below them.
++abstract class _SelectableTextGroupBase {
++  void dispose() {}
++}
++
++class _SelectableTextContainerDelegate extends StaticSelectionContainerDelegate {
++  _SelectableTextContainerDelegate(this._paragraph);
++
++  final ValueGetter<RenderParagraph> _paragraph;
++  RenderParagraph get paragraph => _paragraph();
++
++  @override
++  Matrix4 getTransformFrom(Selectable child) => child.getTransformTo(paragraph);
++
++  @override
++  Matrix4 getTransformTo(RenderObject? ancestor) => paragraph.getTransformTo(ancestor);
++
++  @override
++  bool get hasSize => paragraph.hasSize;
++
++  @override
++  Size get containerSize => paragraph.size;
++
++  @override
++  SelectionResult handleSelectParagraph(SelectParagraphSelectionEvent event) {
++    final SelectionResult result = _handleSelectParagraph(event);
++    super.didReceiveSelectionBoundaryEvents();
++    return result;
++  }
++
++  SelectionResult _handleSelectParagraph(SelectParagraphSelectionEvent event) {
++    if (event.absorb) {
++      for (var index = 0; index < selectables.length; index += 1) {
++        dispatchSelectionEventToChild(selectables[index], event);
++      }
++      currentSelectionStartIndex = 0;
++      currentSelectionEndIndex = selectables.length - 1;
++      return SelectionResult.next;
++    }
++
++    // First pass, if the position is on a placeholder then dispatch the selection
++    // event to the [Selectable] at the location and terminate.
++    for (var index = 0; index < selectables.length; index += 1) {
++      final bool selectableIsPlaceholder = !paragraph.selectableBelongsToParagraph(
++        selectables[index],
++      );
++      if (selectableIsPlaceholder && selectables[index].boundingBoxes.isNotEmpty) {
++        for (final Rect rect in selectables[index].boundingBoxes) {
++          final Rect globalRect = MatrixUtils.transformRect(
++            selectables[index].getTransformTo(null),
++            rect,
++          );
++          if (globalRect.contains(event.globalPosition)) {
++            currentSelectionStartIndex = currentSelectionEndIndex = index;
++            return dispatchSelectionEventToChild(selectables[index], event);
++          }
++        }
++      }
++    }
++
++    SelectionResult? lastSelectionResult;
++    var foundStart = false;
++    int? lastNextIndex;
++    for (var index = 0; index < selectables.length; index += 1) {
++      if (!paragraph.selectableBelongsToParagraph(selectables[index])) {
++        if (foundStart) {
++          final SelectionEvent synthesizedEvent = SelectParagraphSelectionEvent(
++            globalPosition: event.globalPosition,
++            absorb: true,
++          );
++          final SelectionResult result = dispatchSelectionEventToChild(
++            selectables[index],
++            synthesizedEvent,
++          );
++          if (selectables.length - 1 == index) {
++            currentSelectionEndIndex = index;
++            _flushInactiveSelections();
++            return result;
++          }
++        }
++        continue;
++      }
++      final SelectionGeometry existingGeometry = selectables[index].value;
++      lastSelectionResult = dispatchSelectionEventToChild(selectables[index], event);
++      if (index == selectables.length - 1 && lastSelectionResult == SelectionResult.next) {
++        if (foundStart) {
++          currentSelectionEndIndex = index;
++        } else {
++          currentSelectionStartIndex = currentSelectionEndIndex = index;
++        }
++        return SelectionResult.next;
++      }
++      if (lastSelectionResult == SelectionResult.next) {
++        if (selectables[index].value == existingGeometry && !foundStart) {
++          lastNextIndex = index;
++        }
++        if (selectables[index].value != existingGeometry && !foundStart) {
++          assert(selectables[index].boundingBoxes.isNotEmpty);
++          assert(selectables[index].value.selectionRects.isNotEmpty);
++          final bool selectionAtStartOfSelectable = selectables[index].boundingBoxes[0].overlaps(
++            selectables[index].value.selectionRects[0],
++          );
++          var startIndex = 0;
++          if (lastNextIndex != null && selectionAtStartOfSelectable) {
++            startIndex = lastNextIndex + 1;
++          } else {
++            startIndex = lastNextIndex == null && selectionAtStartOfSelectable ? 0 : index;
++          }
++          for (var i = startIndex; i < index; i += 1) {
++            final SelectionEvent synthesizedEvent = SelectParagraphSelectionEvent(
++              globalPosition: event.globalPosition,
++              absorb: true,
++            );
++            dispatchSelectionEventToChild(selectables[i], synthesizedEvent);
++          }
++          currentSelectionStartIndex = startIndex;
++          foundStart = true;
++        }
++        continue;
++      }
++      if (index == 0 && lastSelectionResult == SelectionResult.previous) {
++        return SelectionResult.previous;
++      }
++      if (selectables[index].value != existingGeometry) {
++        if (!foundStart && lastNextIndex == null) {
++          currentSelectionStartIndex = 0;
++          for (var i = 0; i < index; i += 1) {
++            final SelectionEvent synthesizedEvent = SelectParagraphSelectionEvent(
++              globalPosition: event.globalPosition,
++              absorb: true,
++            );
++            dispatchSelectionEventToChild(selectables[i], synthesizedEvent);
++          }
++        }
++        currentSelectionEndIndex = index;
++        // Geometry has changed as a result of select paragraph, need to clear the
++        // selection of other selectables to keep selection in sync.
++        _flushInactiveSelections();
++      }
++      return SelectionResult.end;
++    }
++    assert(lastSelectionResult == null);
++    return SelectionResult.end;
++  }
++
++  SelectionResult _adjustSelection(SelectionEdgeUpdateEvent event, {required bool isEnd}) {
++    assert(() {
++      if (isEnd) {
++        assert(currentSelectionEndIndex < selectables.length && currentSelectionEndIndex >= 0);
++        return true;
++      }
++      assert(currentSelectionStartIndex < selectables.length && currentSelectionStartIndex >= 0);
++      return true;
++    }());
++    SelectionResult? finalResult;
++    // Determines if the edge being adjusted is within the current viewport.
++    //  - If so, we begin the search for the new selection edge position at the
++    //    currentSelectionEndIndex/currentSelectionStartIndex.
++    //  - If not, we attempt to locate the new selection edge starting from
++    //    the opposite end.
++    //  - If neither edge is in the current viewport, the search for the new
++    //    selection edge position begins at 0.
++    //
++    // This can happen when there is a scrollable child and the edge being adjusted
++    // has been scrolled out of view.
++    final isCurrentEdgeWithinViewport = isEnd
++        ? value.endSelectionPoint != null
++        : value.startSelectionPoint != null;
++    final isOppositeEdgeWithinViewport = isEnd
++        ? value.startSelectionPoint != null
++        : value.endSelectionPoint != null;
++    int newIndex = switch ((isEnd, isCurrentEdgeWithinViewport, isOppositeEdgeWithinViewport)) {
++      (true, true, true) => currentSelectionEndIndex,
++      (true, true, false) => currentSelectionEndIndex,
++      (true, false, true) => currentSelectionStartIndex,
++      (true, false, false) => 0,
++      (false, true, true) => currentSelectionStartIndex,
++      (false, true, false) => currentSelectionStartIndex,
++      (false, false, true) => currentSelectionEndIndex,
++      (false, false, false) => 0,
++    };
++    bool? forward;
++    late SelectionResult currentSelectableResult;
++    // This loop sends the selection event to one of the following to determine
++    // the direction of the search.
++    //  - currentSelectionEndIndex/currentSelectionStartIndex if the current edge
++    //    is in the current viewport.
++    //  - The opposite edge index if the current edge is not in the current viewport.
++    //  - Index 0 if neither edge is in the current viewport.
++    //
++    // If the result is `SelectionResult.next`, this loop look backward.
++    // Otherwise, it looks forward.
++    //
++    // The terminate condition are:
++    // 1. the selectable returns end, pending, none.
++    // 2. the selectable returns previous when looking forward.
++    // 2. the selectable returns next when looking backward.
++    while (newIndex < selectables.length && newIndex >= 0 && finalResult == null) {
++      currentSelectableResult = dispatchSelectionEventToChild(selectables[newIndex], event);
++      switch (currentSelectableResult) {
++        case SelectionResult.end:
++        case SelectionResult.pending:
++        case SelectionResult.none:
++          finalResult = currentSelectableResult;
++        case SelectionResult.next:
++          if (forward == false) {
++            newIndex += 1;
++            finalResult = SelectionResult.end;
++          } else if (newIndex == selectables.length - 1) {
++            finalResult = currentSelectableResult;
++          } else {
++            forward = true;
++            newIndex += 1;
++          }
++        case SelectionResult.previous:
++          if (forward ?? false) {
++            newIndex -= 1;
++            finalResult = SelectionResult.end;
++          } else if (newIndex == 0) {
++            finalResult = currentSelectableResult;
++          } else {
++            forward = false;
++            newIndex -= 1;
++          }
++      }
++    }
++    if (isEnd) {
++      final bool forwardSelection = currentSelectionEndIndex >= currentSelectionStartIndex;
++      if (forward != null &&
++          ((!forwardSelection && forward && newIndex >= currentSelectionStartIndex) ||
++              (forwardSelection && !forward && newIndex <= currentSelectionStartIndex))) {
++        currentSelectionStartIndex = currentSelectionEndIndex;
++      }
++      currentSelectionEndIndex = newIndex;
++    } else {
++      final bool forwardSelection = currentSelectionEndIndex >= currentSelectionStartIndex;
++      if (forward != null &&
++          ((!forwardSelection && !forward && newIndex <= currentSelectionEndIndex) ||
++              (forwardSelection && forward && newIndex >= currentSelectionEndIndex))) {
++        currentSelectionEndIndex = currentSelectionStartIndex;
++      }
++      currentSelectionStartIndex = newIndex;
++    }
++    _flushInactiveSelections();
++    return finalResult!;
++  }
++
++  /// The compare function this delegate used for determining the selection
++  /// order of the [Selectable]s.
++  ///
++  /// Sorts the [Selectable]s by their top left [Rect].
++  @override
++  Comparator<Selectable> get compareOrder => _compareScreenOrder;
++
++  static int _compareScreenOrder(Selectable a, Selectable b) {
++    // Attempt to sort the selectables under a [_SelectableTextContainerDelegate]
++    // by the top left rect.
++    final Rect rectA = MatrixUtils.transformRect(a.getTransformTo(null), a.boundingBoxes.first);
++    final Rect rectB = MatrixUtils.transformRect(b.getTransformTo(null), b.boundingBoxes.first);
++    final int result = _compareVertically(rectA, rectB);
++    if (result != 0) {
++      return result;
++    }
++    return _compareHorizontally(rectA, rectB);
++  }
++
++  /// Compares two rectangles in the screen order solely by their vertical
++  /// positions.
++  ///
++  /// Returns positive if a is lower, negative if a is higher, 0 if their
++  /// order can't be determine solely by their vertical position.
++  static int _compareVertically(Rect a, Rect b) {
++    // The rectangles overlap so defer to horizontal comparison.
++    if ((a.top - b.top < _kSelectableVerticalComparingThreshold &&
++            a.bottom - b.bottom > -_kSelectableVerticalComparingThreshold) ||
++        (b.top - a.top < _kSelectableVerticalComparingThreshold &&
++            b.bottom - a.bottom > -_kSelectableVerticalComparingThreshold)) {
++      return 0;
++    }
++    if ((a.top - b.top).abs() > _kSelectableVerticalComparingThreshold) {
++      return a.top > b.top ? 1 : -1;
++    }
++    return a.bottom > b.bottom ? 1 : -1;
++  }
++
++  /// Compares two rectangles in the screen order by their horizontal positions
++  /// assuming one of the rectangles enclose the other rect vertically.
++  ///
++  /// Returns positive if a is lower, negative if a is higher.
++  static int _compareHorizontally(Rect a, Rect b) {
++    // a encloses b.
++    if (a.left - b.left < precisionErrorTolerance && a.right - b.right > -precisionErrorTolerance) {
++      return -1;
++    }
++    // b encloses a.
++    if (b.left - a.left < precisionErrorTolerance && b.right - a.right > -precisionErrorTolerance) {
++      return 1;
++    }
++    if ((a.left - b.left).abs() > precisionErrorTolerance) {
++      return a.left > b.left ? 1 : -1;
++    }
++    return a.right > b.right ? 1 : -1;
++  }
++
++  /// This method calculates a local [SelectedContentRange] based on the list
++  /// of [selections] that are accumulated from the [Selectable] children under this
++  /// delegate. This calculation takes into account the accumulated content
++  /// length before the active selection, and returns null when either selection
++  /// edge has not been set.
++  SelectedContentRange? _calculateLocalRange(List<_SelectionInfo> selections) {
++    if (currentSelectionStartIndex == -1 || currentSelectionEndIndex == -1) {
++      return null;
++    }
++    var startOffset = 0;
++    var endOffset = 0;
++    var foundStart = false;
++    bool forwardSelection = currentSelectionEndIndex >= currentSelectionStartIndex;
++    if (currentSelectionEndIndex == currentSelectionStartIndex) {
++      // Determining selection direction is inaccurate if currentSelectionStartIndex == currentSelectionEndIndex.
++      // Use the range from the selectable within the selection as the source of truth for selection direction.
++      final SelectedContentRange rangeAtSelectableInSelection =
++          selectables[currentSelectionStartIndex].getSelection()!;
++      forwardSelection =
++          rangeAtSelectableInSelection.endOffset >= rangeAtSelectableInSelection.startOffset;
++    }
++    for (var index = 0; index < selections.length; index++) {
++      final _SelectionInfo selection = selections[index];
++      if (selection.range == null) {
++        if (foundStart) {
++          return SelectedContentRange(
++            startOffset: forwardSelection ? startOffset : endOffset,
++            endOffset: forwardSelection ? endOffset : startOffset,
++          );
++        }
++        startOffset += selection.contentLength;
++        endOffset = startOffset;
++        continue;
++      }
++      final int selectionStartNormalized = min(
++        selection.range!.startOffset,
++        selection.range!.endOffset,
++      );
++      final int selectionEndNormalized = max(
++        selection.range!.startOffset,
++        selection.range!.endOffset,
++      );
++      if (!foundStart) {
++        // Because a RenderParagraph may split its content into multiple selectables
++        // we have to consider at what offset a selectable starts at relative
++        // to the RenderParagraph, when the selectable is not the start of the content.
++        final bool shouldConsiderContentStart =
++            index > 0 && paragraph.selectableBelongsToParagraph(selectables[index]);
++        startOffset +=
++            (selectionStartNormalized -
++                    (shouldConsiderContentStart
++                        ? paragraph
++                              .getPositionForOffset(
++                                selectables[index].boundingBoxes.first.centerLeft,
++                              )
++                              .offset
++                        : 0))
++                .abs();
++        endOffset = startOffset + (selectionEndNormalized - selectionStartNormalized).abs();
++        foundStart = true;
++      } else {
++        endOffset += (selectionEndNormalized - selectionStartNormalized).abs();
++      }
++    }
++    assert(
++      foundStart,
++      'The start of the selection has not been found despite this selection delegate having an existing currentSelectionStartIndex and currentSelectionEndIndex.',
++    );
++    return SelectedContentRange(
++      startOffset: forwardSelection ? startOffset : endOffset,
++      endOffset: forwardSelection ? endOffset : startOffset,
++    );
++  }
++
++  /// Returns a [SelectedContentRange] considering the [SelectedContentRange]
++  /// from each [Selectable] child managed under this delegate.
++  ///
++  /// When nothing is selected or either selection edge has not been set,
++  /// this method will return `null`.
++  @override
++  SelectedContentRange? getSelection() {
++    final selections = <_SelectionInfo>[
++      for (final Selectable selectable in selectables)
++        (contentLength: selectable.contentLength, range: selectable.getSelection()),
++    ];
++    return _calculateLocalRange(selections);
++  }
++
++  // From [SelectableRegion].
++
++  // Clears the selection on all selectables not in the range of
++  // currentSelectionStartIndex..currentSelectionEndIndex.
++  //
++  // If one of the edges does not exist, then this method will clear the selection
++  // in all selectables except the existing edge.
++  //
++  // If neither of the edges exist this method immediately returns.
++  void _flushInactiveSelections() {
++    if (currentSelectionStartIndex == -1 && currentSelectionEndIndex == -1) {
++      return;
++    }
++    if (currentSelectionStartIndex == -1 || currentSelectionEndIndex == -1) {
++      final int skipIndex = currentSelectionStartIndex == -1
++          ? currentSelectionEndIndex
++          : currentSelectionStartIndex;
++      for (var i = 0; i < selectables.length; i++) {
++        if (i == skipIndex) {
++          continue;
++        }
++        dispatchSelectionEventToChild(selectables[i], const ClearSelectionEvent());
++      }
++      return;
++    }
++    final int skipStart = min(currentSelectionStartIndex, currentSelectionEndIndex);
++    final int skipEnd = max(currentSelectionStartIndex, currentSelectionEndIndex);
++    for (var index = 0; index < selectables.length; index += 1) {
++      if (index >= skipStart && index <= skipEnd) {
++        continue;
++      }
++      dispatchSelectionEventToChild(selectables[index], const ClearSelectionEvent());
++    }
++  }
++
++  @override
++  SelectionResult handleSelectionEdgeUpdate(SelectionEdgeUpdateEvent event) {
++    if (event.granularity != TextGranularity.paragraph) {
++      return super.handleSelectionEdgeUpdate(event);
++    }
++    updateLastSelectionEdgeLocation(
++      globalSelectionEdgeLocation: event.globalPosition,
++      forEnd: event.type == SelectionEventType.endEdgeUpdate,
++    );
++    if (event.type == SelectionEventType.endEdgeUpdate) {
++      return currentSelectionEndIndex == -1
++          ? super.handleSelectionEdgeUpdate(event)
++          : _adjustSelection(event, isEnd: true);
++    }
++    return currentSelectionStartIndex == -1
++        ? super.handleSelectionEdgeUpdate(event)
++        : _adjustSelection(event, isEnd: false);
++  }
++}
++
++/// The length of the content that can be selected, and the range that is
++/// selected.
++typedef _SelectionInfo = ({int contentLength, SelectedContentRange? range});
+diff --git a/packages/flutter/lib/src/widgets/basic.dart b/packages/flutter/lib/src/widgets/basic.dart
+--- a/packages/flutter/lib/src/widgets/basic.dart
++++ b/packages/flutter/lib/src/widgets/basic.dart
+@@ -25,12 +25,14 @@ import 'package:flutter/gestures.dart';
+ import 'package:flutter/rendering.dart';
+ import 'package:flutter/services.dart';
+ 
++import '_selectable_text_group.dart';
+ import 'binding.dart';
+ import 'debug.dart';
+ import 'framework.dart';
+ import 'indexed_stack.dart';
+ import 'localizations.dart';
+ import 'media_query.dart';
++import 'selection_container.dart';
+ import 'view.dart';
+ import 'widget_span.dart';
+ 
+@@ -6518,7 +6520,8 @@ class Flow extends MultiChildRenderObjectWidget {
+ /// [SelectionContainer.maybeOf] to get the [SelectionRegistrar] from a context
+ /// that is below the [SelectionArea] or [SelectableRegion] in the widget tree.
+ /// This enables users to select the text in [RichText]s with mice or touch
+-/// events.
++/// events. The text and the content of its [WidgetSpan]s are selected
++/// together, the same way as in a [Text].
+ ///
+ /// If the same build method creates both the [SelectionArea] and the
+ /// [RichText], use a [Builder] so that [SelectionContainer.maybeOf] is called
+@@ -6596,12 +6599,25 @@ class RichText extends MultiChildRenderObjectWidget {
+        ),
+        textScaler = _effectiveTextScalerFrom(textScaler, textScaleFactor),
+        super(
+-         children: WidgetSpan.extractFromInlineSpan(
++         children: _extractChildren(
+            text,
+            _effectiveTextScalerFrom(textScaler, textScaleFactor),
++           selectionRegistrar,
+          ),
+        );
+ 
++  static List<Widget> _extractChildren(
++    InlineSpan text,
++    TextScaler textScaler,
++    SelectionRegistrar? selectionRegistrar,
++  ) {
++    final List<Widget> children = WidgetSpan.extractFromInlineSpan(text, textScaler);
++    if (selectionRegistrar == null) {
++      return children;
++    }
++    return <Widget>[for (final Widget child in children) _RichTextSelectionScope(child: child)];
++  }
++
+   static TextScaler _effectiveTextScalerFrom(TextScaler textScaler, double textScaleFactor) {
+     return switch ((textScaler, textScaleFactor)) {
+       (final TextScaler scaler, 1.0) => scaler,
+@@ -6691,6 +6707,9 @@ class RichText extends MultiChildRenderObjectWidget {
+   /// The [SelectionRegistrar] this rich text is subscribed to.
+   ///
+   /// If this is set, [selectionColor] must be non-null.
++  ///
++  /// Changing this between null and non-null recreates the widgets of the
++  /// [WidgetSpan]s in [text], so their state is lost.
+   final SelectionRegistrar? selectionRegistrar;
+ 
+   /// The color to use when painting the selection.
+@@ -6715,6 +6734,18 @@ class RichText extends MultiChildRenderObjectWidget {
+   double _getDevicePixelRatio(BuildContext context) =>
+       MediaQuery.maybeDevicePixelRatioOf(context) ?? View.maybeOf(context)?.devicePixelRatio ?? 1.0;
+ 
++  // The paragraph registers its selectables with the group that the element
++  // registers with selectionRegistrar, so that they are selected like Text.
++  SelectionRegistrar? _paragraphRegistrar(BuildContext context) {
++    if (selectionRegistrar == null || context is! _RichTextElement) {
++      return selectionRegistrar;
++    }
++    return context._selectionGroup!.delegate;
++  }
++
++  @override
++  MultiChildRenderObjectElement createElement() => _RichTextElement(this);
++
+   @override
+   RenderParagraph createRenderObject(BuildContext context) {
+     assert(textDirection != null || debugCheckHasDirectionality(context));
+@@ -6731,7 +6762,7 @@ class RichText extends MultiChildRenderObjectWidget {
+       textHeightBehavior: textHeightBehavior,
+       hyphens: hyphens,
+       locale: locale ?? Localizations.maybeLocaleOf(context),
+-      registrar: selectionRegistrar,
++      registrar: _paragraphRegistrar(context),
+       selectionColor: selectionColor,
+       devicePixelRatio: _getDevicePixelRatio(context),
+     );
+@@ -6753,7 +6784,7 @@ class RichText extends MultiChildRenderObjectWidget {
+       ..textHeightBehavior = textHeightBehavior
+       ..hyphens = hyphens
+       ..locale = locale ?? Localizations.maybeLocaleOf(context)
+-      ..registrar = selectionRegistrar
++      ..registrar = _paragraphRegistrar(context)
+       ..selectionColor = selectionColor
+       ..devicePixelRatio = _getDevicePixelRatio(context);
+   }
+@@ -6800,6 +6831,65 @@ class RichText extends MultiChildRenderObjectWidget {
+   }
+ }
+ 
++class _RichTextElement extends MultiChildRenderObjectElement {
++  _RichTextElement(RichText super.widget);
++
++  SelectableTextGroup? _selectionGroup;
++
++  void _updateSelectionGroup(RichText widget) {
++    if (widget.selectionRegistrar == null) {
++      _selectionGroup?.registrar = null;
++      return;
++    }
++    _selectionGroup ??= SelectableTextGroup(() => renderObject as RenderParagraph);
++    _selectionGroup!.registrar = widget.selectionRegistrar;
++  }
++
++  @override
++  void mount(Element? parent, Object? newSlot) {
++    _updateSelectionGroup(widget as RichText);
++    super.mount(parent, newSlot);
++  }
++
++  @override
++  void update(RichText newWidget) {
++    _updateSelectionGroup(newWidget);
++    super.update(newWidget);
++  }
++
++  @override
++  void unmount() {
++    super.unmount();
++    _selectionGroup?.dispose();
++    _selectionGroup = null;
++  }
++}
++
++// Registers the selectables of a WidgetSpan child with the group of its
++// RichText, so that they are ordered and selected with the paragraph.
++class _RichTextSelectionScope extends StatelessWidget {
++  const _RichTextSelectionScope({required this.child});
++
++  final Widget child;
++
++  @override
++  Widget build(BuildContext context) {
++    SelectionRegistrar? registrar;
++    // This widget is always a direct child of the RichText, so only the
++    // parent element needs to be checked.
++    context.visitAncestorElements((Element element) {
++      if (element is _RichTextElement) {
++        registrar = element._selectionGroup?.delegate;
++      }
++      return false;
++    });
++    if (registrar == null) {
++      return child;
++    }
++    return SelectionRegistrarScope(registrar: registrar!, child: child);
++  }
++}
++
+ /// A widget that displays a [dart:ui.Image] directly.
+ ///
+ /// The image is painted using [paintImage], which describes the meanings of the
+diff --git a/packages/flutter/lib/src/widgets/text.dart b/packages/flutter/lib/src/widgets/text.dart
+--- a/packages/flutter/lib/src/widgets/text.dart
++++ b/packages/flutter/lib/src/widgets/text.dart
+@@ -12,10 +12,8 @@
+ /// @docImport 'widget_span.dart';
+ library;
+ 
+-import 'dart:math';
+ import 'dart:ui' as ui show Hyphens, TextHeightBehavior;
+ 
+-import 'package:flutter/foundation.dart';
+ import 'package:flutter/rendering.dart';
+ 
+ import 'basic.dart';
+@@ -758,56 +756,33 @@ class Text extends StatelessWidget {
+       (null, final double textScaleFactor) => TextScaler.linear(textScaleFactor),
+       (null, null) => MediaQuery.textScalerOf(context),
+     };
+-    late Widget result;
++    Widget result = RichText(
++      textAlign: textAlign ?? defaultTextStyle.textAlign ?? TextAlign.start,
++      textDirection:
++          textDirection, // RichText uses Directionality.of to obtain a default if this is null.
++      locale: locale, // RichText uses Localizations.localeOf to obtain a default if this is null
++      softWrap: softWrap ?? defaultTextStyle.softWrap,
++      overflow: overflow ?? effectiveTextStyle?.overflow ?? defaultTextStyle.overflow,
++      textScaler: textScaler,
++      maxLines: maxLines ?? defaultTextStyle.maxLines,
++      strutStyle: effectiveStrutStyle,
++      textWidthBasis: textWidthBasis ?? defaultTextStyle.textWidthBasis,
++      textHeightBehavior:
++          textHeightBehavior ??
++          defaultTextStyle.textHeightBehavior ??
++          DefaultTextHeightBehavior.maybeOf(context),
++      hyphens: hyphens ?? ui.Hyphens.manual,
++      selectionRegistrar: registrar,
++      selectionColor:
++          selectionColor ??
++          DefaultSelectionStyle.of(context).selectionColor ??
++          DefaultSelectionStyle.defaultColor,
++      text: effectiveTextSpan,
++    );
+     if (registrar != null) {
+       result = MouseRegion(
+         cursor: DefaultSelectionStyle.of(context).mouseCursor ?? SystemMouseCursors.text,
+-        child: _SelectableTextContainer(
+-          textAlign: textAlign ?? defaultTextStyle.textAlign ?? TextAlign.start,
+-          textDirection:
+-              textDirection, // RichText uses Directionality.of to obtain a default if this is null.
+-          locale:
+-              locale, // RichText uses Localizations.localeOf to obtain a default if this is null
+-          softWrap: softWrap ?? defaultTextStyle.softWrap,
+-          overflow: overflow ?? effectiveTextStyle?.overflow ?? defaultTextStyle.overflow,
+-          textScaler: textScaler,
+-          maxLines: maxLines ?? defaultTextStyle.maxLines,
+-          strutStyle: effectiveStrutStyle,
+-          textWidthBasis: textWidthBasis ?? defaultTextStyle.textWidthBasis,
+-          textHeightBehavior:
+-              textHeightBehavior ??
+-              defaultTextStyle.textHeightBehavior ??
+-              DefaultTextHeightBehavior.maybeOf(context),
+-          hyphens: hyphens ?? ui.Hyphens.manual,
+-          selectionColor:
+-              selectionColor ??
+-              DefaultSelectionStyle.of(context).selectionColor ??
+-              DefaultSelectionStyle.defaultColor,
+-          text: effectiveTextSpan,
+-        ),
+-      );
+-    } else {
+-      result = RichText(
+-        textAlign: textAlign ?? defaultTextStyle.textAlign ?? TextAlign.start,
+-        textDirection:
+-            textDirection, // RichText uses Directionality.of to obtain a default if this is null.
+-        locale: locale, // RichText uses Localizations.localeOf to obtain a default if this is null
+-        softWrap: softWrap ?? defaultTextStyle.softWrap,
+-        overflow: overflow ?? effectiveTextStyle?.overflow ?? defaultTextStyle.overflow,
+-        textScaler: textScaler,
+-        maxLines: maxLines ?? defaultTextStyle.maxLines,
+-        strutStyle: effectiveStrutStyle,
+-        textWidthBasis: textWidthBasis ?? defaultTextStyle.textWidthBasis,
+-        textHeightBehavior:
+-            textHeightBehavior ??
+-            defaultTextStyle.textHeightBehavior ??
+-            DefaultTextHeightBehavior.maybeOf(context),
+-        hyphens: hyphens ?? ui.Hyphens.manual,
+-        selectionColor:
+-            selectionColor ??
+-            DefaultSelectionStyle.of(context).selectionColor ??
+-            DefaultSelectionStyle.defaultColor,
+-        text: effectiveTextSpan,
++        child: result,
+       );
+     }
+     if (semanticsLabel != null || semanticsIdentifier != null) {
+@@ -866,578 +841,6 @@ class Text extends StatelessWidget {
+   }
+ }
+ 
+-class _SelectableTextContainer extends StatefulWidget {
+-  const _SelectableTextContainer({
+-    required this.text,
+-    required this.textAlign,
+-    this.textDirection,
+-    required this.softWrap,
+-    required this.overflow,
+-    required this.textScaler,
+-    this.maxLines,
+-    this.locale,
+-    this.strutStyle,
+-    required this.textWidthBasis,
+-    this.textHeightBehavior,
+-    required this.hyphens,
+-    required this.selectionColor,
+-  });
+-
+-  final TextSpan text;
+-  final TextAlign textAlign;
+-  final TextDirection? textDirection;
+-  final bool softWrap;
+-  final TextOverflow overflow;
+-  final TextScaler textScaler;
+-  final int? maxLines;
+-  final Locale? locale;
+-  final StrutStyle? strutStyle;
+-  final TextWidthBasis textWidthBasis;
+-  final ui.TextHeightBehavior? textHeightBehavior;
+-  final ui.Hyphens hyphens;
+-  final Color selectionColor;
+-
+-  @override
+-  State<_SelectableTextContainer> createState() => _SelectableTextContainerState();
+-}
+-
+-class _SelectableTextContainerState extends State<_SelectableTextContainer> {
+-  late final _SelectableTextContainerDelegate _selectionDelegate;
+-  final GlobalKey _textKey = GlobalKey();
+-
+-  @override
+-  void initState() {
+-    super.initState();
+-    _selectionDelegate = _SelectableTextContainerDelegate(_textKey);
+-  }
+-
+-  @override
+-  void dispose() {
+-    _selectionDelegate.dispose();
+-    super.dispose();
+-  }
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    return SelectionContainer(
+-      delegate: _selectionDelegate,
+-      // Use [_RichText] wrapper so the underlying [RenderParagraph] can register
+-      // its [Selectable]s to the [SelectionContainer] created by this widget.
+-      child: _RichText(
+-        textKey: _textKey,
+-        textAlign: widget.textAlign,
+-        textDirection: widget.textDirection,
+-        locale: widget.locale,
+-        softWrap: widget.softWrap,
+-        overflow: widget.overflow,
+-        textScaler: widget.textScaler,
+-        maxLines: widget.maxLines,
+-        strutStyle: widget.strutStyle,
+-        textWidthBasis: widget.textWidthBasis,
+-        textHeightBehavior: widget.textHeightBehavior,
+-        hyphens: widget.hyphens,
+-        selectionColor: widget.selectionColor,
+-        text: widget.text,
+-      ),
+-    );
+-  }
+-}
+-
+-class _RichText extends StatelessWidget {
+-  const _RichText({
+-    this.textKey,
+-    required this.text,
+-    required this.textAlign,
+-    this.textDirection,
+-    required this.softWrap,
+-    required this.overflow,
+-    required this.textScaler,
+-    this.maxLines,
+-    this.locale,
+-    this.strutStyle,
+-    required this.textWidthBasis,
+-    this.textHeightBehavior,
+-    required this.hyphens,
+-    required this.selectionColor,
+-  });
+-
+-  final GlobalKey? textKey;
+-  final InlineSpan text;
+-  final TextAlign textAlign;
+-  final TextDirection? textDirection;
+-  final bool softWrap;
+-  final TextOverflow overflow;
+-  final TextScaler textScaler;
+-  final int? maxLines;
+-  final Locale? locale;
+-  final StrutStyle? strutStyle;
+-  final TextWidthBasis textWidthBasis;
+-  final ui.TextHeightBehavior? textHeightBehavior;
+-  final ui.Hyphens hyphens;
+-  final Color selectionColor;
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    final SelectionRegistrar? registrar = SelectionContainer.maybeOf(context);
+-    return RichText(
+-      key: textKey,
+-      textAlign: textAlign,
+-      textDirection: textDirection,
+-      locale: locale,
+-      softWrap: softWrap,
+-      overflow: overflow,
+-      textScaler: textScaler,
+-      maxLines: maxLines,
+-      strutStyle: strutStyle,
+-      textWidthBasis: textWidthBasis,
+-      textHeightBehavior: textHeightBehavior,
+-      hyphens: hyphens,
+-      selectionRegistrar: registrar,
+-      selectionColor: selectionColor,
+-      text: text,
+-    );
+-  }
+-}
+-
+-// In practice some selectables like widgetspan shift several pixels. So when
+-// the vertical position diff is within the threshold, compare the horizontal
+-// position to make the compareScreenOrder function more robust.
+-const double _kSelectableVerticalComparingThreshold = 3.0;
+-
+-class _SelectableTextContainerDelegate extends StaticSelectionContainerDelegate {
+-  _SelectableTextContainerDelegate(GlobalKey textKey) : _textKey = textKey;
+-
+-  final GlobalKey _textKey;
+-  RenderParagraph get paragraph => _textKey.currentContext!.findRenderObject()! as RenderParagraph;
+-
+-  @override
+-  SelectionResult handleSelectParagraph(SelectParagraphSelectionEvent event) {
+-    final SelectionResult result = _handleSelectParagraph(event);
+-    super.didReceiveSelectionBoundaryEvents();
+-    return result;
+-  }
+-
+-  SelectionResult _handleSelectParagraph(SelectParagraphSelectionEvent event) {
+-    if (event.absorb) {
+-      for (var index = 0; index < selectables.length; index += 1) {
+-        dispatchSelectionEventToChild(selectables[index], event);
+-      }
+-      currentSelectionStartIndex = 0;
+-      currentSelectionEndIndex = selectables.length - 1;
+-      return SelectionResult.next;
+-    }
+-
+-    // First pass, if the position is on a placeholder then dispatch the selection
+-    // event to the [Selectable] at the location and terminate.
+-    for (var index = 0; index < selectables.length; index += 1) {
+-      final bool selectableIsPlaceholder = !paragraph.selectableBelongsToParagraph(
+-        selectables[index],
+-      );
+-      if (selectableIsPlaceholder && selectables[index].boundingBoxes.isNotEmpty) {
+-        for (final Rect rect in selectables[index].boundingBoxes) {
+-          final Rect globalRect = MatrixUtils.transformRect(
+-            selectables[index].getTransformTo(null),
+-            rect,
+-          );
+-          if (globalRect.contains(event.globalPosition)) {
+-            currentSelectionStartIndex = currentSelectionEndIndex = index;
+-            return dispatchSelectionEventToChild(selectables[index], event);
+-          }
+-        }
+-      }
+-    }
+-
+-    SelectionResult? lastSelectionResult;
+-    var foundStart = false;
+-    int? lastNextIndex;
+-    for (var index = 0; index < selectables.length; index += 1) {
+-      if (!paragraph.selectableBelongsToParagraph(selectables[index])) {
+-        if (foundStart) {
+-          final SelectionEvent synthesizedEvent = SelectParagraphSelectionEvent(
+-            globalPosition: event.globalPosition,
+-            absorb: true,
+-          );
+-          final SelectionResult result = dispatchSelectionEventToChild(
+-            selectables[index],
+-            synthesizedEvent,
+-          );
+-          if (selectables.length - 1 == index) {
+-            currentSelectionEndIndex = index;
+-            _flushInactiveSelections();
+-            return result;
+-          }
+-        }
+-        continue;
+-      }
+-      final SelectionGeometry existingGeometry = selectables[index].value;
+-      lastSelectionResult = dispatchSelectionEventToChild(selectables[index], event);
+-      if (index == selectables.length - 1 && lastSelectionResult == SelectionResult.next) {
+-        if (foundStart) {
+-          currentSelectionEndIndex = index;
+-        } else {
+-          currentSelectionStartIndex = currentSelectionEndIndex = index;
+-        }
+-        return SelectionResult.next;
+-      }
+-      if (lastSelectionResult == SelectionResult.next) {
+-        if (selectables[index].value == existingGeometry && !foundStart) {
+-          lastNextIndex = index;
+-        }
+-        if (selectables[index].value != existingGeometry && !foundStart) {
+-          assert(selectables[index].boundingBoxes.isNotEmpty);
+-          assert(selectables[index].value.selectionRects.isNotEmpty);
+-          final bool selectionAtStartOfSelectable = selectables[index].boundingBoxes[0].overlaps(
+-            selectables[index].value.selectionRects[0],
+-          );
+-          var startIndex = 0;
+-          if (lastNextIndex != null && selectionAtStartOfSelectable) {
+-            startIndex = lastNextIndex + 1;
+-          } else {
+-            startIndex = lastNextIndex == null && selectionAtStartOfSelectable ? 0 : index;
+-          }
+-          for (var i = startIndex; i < index; i += 1) {
+-            final SelectionEvent synthesizedEvent = SelectParagraphSelectionEvent(
+-              globalPosition: event.globalPosition,
+-              absorb: true,
+-            );
+-            dispatchSelectionEventToChild(selectables[i], synthesizedEvent);
+-          }
+-          currentSelectionStartIndex = startIndex;
+-          foundStart = true;
+-        }
+-        continue;
+-      }
+-      if (index == 0 && lastSelectionResult == SelectionResult.previous) {
+-        return SelectionResult.previous;
+-      }
+-      if (selectables[index].value != existingGeometry) {
+-        if (!foundStart && lastNextIndex == null) {
+-          currentSelectionStartIndex = 0;
+-          for (var i = 0; i < index; i += 1) {
+-            final SelectionEvent synthesizedEvent = SelectParagraphSelectionEvent(
+-              globalPosition: event.globalPosition,
+-              absorb: true,
+-            );
+-            dispatchSelectionEventToChild(selectables[i], synthesizedEvent);
+-          }
+-        }
+-        currentSelectionEndIndex = index;
+-        // Geometry has changed as a result of select paragraph, need to clear the
+-        // selection of other selectables to keep selection in sync.
+-        _flushInactiveSelections();
+-      }
+-      return SelectionResult.end;
+-    }
+-    assert(lastSelectionResult == null);
+-    return SelectionResult.end;
+-  }
+-
+-  SelectionResult _adjustSelection(SelectionEdgeUpdateEvent event, {required bool isEnd}) {
+-    assert(() {
+-      if (isEnd) {
+-        assert(currentSelectionEndIndex < selectables.length && currentSelectionEndIndex >= 0);
+-        return true;
+-      }
+-      assert(currentSelectionStartIndex < selectables.length && currentSelectionStartIndex >= 0);
+-      return true;
+-    }());
+-    SelectionResult? finalResult;
+-    // Determines if the edge being adjusted is within the current viewport.
+-    //  - If so, we begin the search for the new selection edge position at the
+-    //    currentSelectionEndIndex/currentSelectionStartIndex.
+-    //  - If not, we attempt to locate the new selection edge starting from
+-    //    the opposite end.
+-    //  - If neither edge is in the current viewport, the search for the new
+-    //    selection edge position begins at 0.
+-    //
+-    // This can happen when there is a scrollable child and the edge being adjusted
+-    // has been scrolled out of view.
+-    final isCurrentEdgeWithinViewport = isEnd
+-        ? value.endSelectionPoint != null
+-        : value.startSelectionPoint != null;
+-    final isOppositeEdgeWithinViewport = isEnd
+-        ? value.startSelectionPoint != null
+-        : value.endSelectionPoint != null;
+-    int newIndex = switch ((isEnd, isCurrentEdgeWithinViewport, isOppositeEdgeWithinViewport)) {
+-      (true, true, true) => currentSelectionEndIndex,
+-      (true, true, false) => currentSelectionEndIndex,
+-      (true, false, true) => currentSelectionStartIndex,
+-      (true, false, false) => 0,
+-      (false, true, true) => currentSelectionStartIndex,
+-      (false, true, false) => currentSelectionStartIndex,
+-      (false, false, true) => currentSelectionEndIndex,
+-      (false, false, false) => 0,
+-    };
+-    bool? forward;
+-    late SelectionResult currentSelectableResult;
+-    // This loop sends the selection event to one of the following to determine
+-    // the direction of the search.
+-    //  - currentSelectionEndIndex/currentSelectionStartIndex if the current edge
+-    //    is in the current viewport.
+-    //  - The opposite edge index if the current edge is not in the current viewport.
+-    //  - Index 0 if neither edge is in the current viewport.
+-    //
+-    // If the result is `SelectionResult.next`, this loop look backward.
+-    // Otherwise, it looks forward.
+-    //
+-    // The terminate condition are:
+-    // 1. the selectable returns end, pending, none.
+-    // 2. the selectable returns previous when looking forward.
+-    // 2. the selectable returns next when looking backward.
+-    while (newIndex < selectables.length && newIndex >= 0 && finalResult == null) {
+-      currentSelectableResult = dispatchSelectionEventToChild(selectables[newIndex], event);
+-      switch (currentSelectableResult) {
+-        case SelectionResult.end:
+-        case SelectionResult.pending:
+-        case SelectionResult.none:
+-          finalResult = currentSelectableResult;
+-        case SelectionResult.next:
+-          if (forward == false) {
+-            newIndex += 1;
+-            finalResult = SelectionResult.end;
+-          } else if (newIndex == selectables.length - 1) {
+-            finalResult = currentSelectableResult;
+-          } else {
+-            forward = true;
+-            newIndex += 1;
+-          }
+-        case SelectionResult.previous:
+-          if (forward ?? false) {
+-            newIndex -= 1;
+-            finalResult = SelectionResult.end;
+-          } else if (newIndex == 0) {
+-            finalResult = currentSelectableResult;
+-          } else {
+-            forward = false;
+-            newIndex -= 1;
+-          }
+-      }
+-    }
+-    if (isEnd) {
+-      final bool forwardSelection = currentSelectionEndIndex >= currentSelectionStartIndex;
+-      if (forward != null &&
+-          ((!forwardSelection && forward && newIndex >= currentSelectionStartIndex) ||
+-              (forwardSelection && !forward && newIndex <= currentSelectionStartIndex))) {
+-        currentSelectionStartIndex = currentSelectionEndIndex;
+-      }
+-      currentSelectionEndIndex = newIndex;
+-    } else {
+-      final bool forwardSelection = currentSelectionEndIndex >= currentSelectionStartIndex;
+-      if (forward != null &&
+-          ((!forwardSelection && !forward && newIndex <= currentSelectionEndIndex) ||
+-              (forwardSelection && forward && newIndex >= currentSelectionEndIndex))) {
+-        currentSelectionEndIndex = currentSelectionStartIndex;
+-      }
+-      currentSelectionStartIndex = newIndex;
+-    }
+-    _flushInactiveSelections();
+-    return finalResult!;
+-  }
+-
+-  /// The compare function this delegate used for determining the selection
+-  /// order of the [Selectable]s.
+-  ///
+-  /// Sorts the [Selectable]s by their top left [Rect].
+-  @override
+-  Comparator<Selectable> get compareOrder => _compareScreenOrder;
+-
+-  static int _compareScreenOrder(Selectable a, Selectable b) {
+-    // Attempt to sort the selectables under a [_SelectableTextContainerDelegate]
+-    // by the top left rect.
+-    final Rect rectA = MatrixUtils.transformRect(a.getTransformTo(null), a.boundingBoxes.first);
+-    final Rect rectB = MatrixUtils.transformRect(b.getTransformTo(null), b.boundingBoxes.first);
+-    final int result = _compareVertically(rectA, rectB);
+-    if (result != 0) {
+-      return result;
+-    }
+-    return _compareHorizontally(rectA, rectB);
+-  }
+-
+-  /// Compares two rectangles in the screen order solely by their vertical
+-  /// positions.
+-  ///
+-  /// Returns positive if a is lower, negative if a is higher, 0 if their
+-  /// order can't be determine solely by their vertical position.
+-  static int _compareVertically(Rect a, Rect b) {
+-    // The rectangles overlap so defer to horizontal comparison.
+-    if ((a.top - b.top < _kSelectableVerticalComparingThreshold &&
+-            a.bottom - b.bottom > -_kSelectableVerticalComparingThreshold) ||
+-        (b.top - a.top < _kSelectableVerticalComparingThreshold &&
+-            b.bottom - a.bottom > -_kSelectableVerticalComparingThreshold)) {
+-      return 0;
+-    }
+-    if ((a.top - b.top).abs() > _kSelectableVerticalComparingThreshold) {
+-      return a.top > b.top ? 1 : -1;
+-    }
+-    return a.bottom > b.bottom ? 1 : -1;
+-  }
+-
+-  /// Compares two rectangles in the screen order by their horizontal positions
+-  /// assuming one of the rectangles enclose the other rect vertically.
+-  ///
+-  /// Returns positive if a is lower, negative if a is higher.
+-  static int _compareHorizontally(Rect a, Rect b) {
+-    // a encloses b.
+-    if (a.left - b.left < precisionErrorTolerance && a.right - b.right > -precisionErrorTolerance) {
+-      return -1;
+-    }
+-    // b encloses a.
+-    if (b.left - a.left < precisionErrorTolerance && b.right - a.right > -precisionErrorTolerance) {
+-      return 1;
+-    }
+-    if ((a.left - b.left).abs() > precisionErrorTolerance) {
+-      return a.left > b.left ? 1 : -1;
+-    }
+-    return a.right > b.right ? 1 : -1;
+-  }
+-
+-  /// This method calculates a local [SelectedContentRange] based on the list
+-  /// of [selections] that are accumulated from the [Selectable] children under this
+-  /// delegate. This calculation takes into account the accumulated content
+-  /// length before the active selection, and returns null when either selection
+-  /// edge has not been set.
+-  SelectedContentRange? _calculateLocalRange(List<_SelectionInfo> selections) {
+-    if (currentSelectionStartIndex == -1 || currentSelectionEndIndex == -1) {
+-      return null;
+-    }
+-    var startOffset = 0;
+-    var endOffset = 0;
+-    var foundStart = false;
+-    bool forwardSelection = currentSelectionEndIndex >= currentSelectionStartIndex;
+-    if (currentSelectionEndIndex == currentSelectionStartIndex) {
+-      // Determining selection direction is inaccurate if currentSelectionStartIndex == currentSelectionEndIndex.
+-      // Use the range from the selectable within the selection as the source of truth for selection direction.
+-      final SelectedContentRange rangeAtSelectableInSelection =
+-          selectables[currentSelectionStartIndex].getSelection()!;
+-      forwardSelection =
+-          rangeAtSelectableInSelection.endOffset >= rangeAtSelectableInSelection.startOffset;
+-    }
+-    for (var index = 0; index < selections.length; index++) {
+-      final _SelectionInfo selection = selections[index];
+-      if (selection.range == null) {
+-        if (foundStart) {
+-          return SelectedContentRange(
+-            startOffset: forwardSelection ? startOffset : endOffset,
+-            endOffset: forwardSelection ? endOffset : startOffset,
+-          );
+-        }
+-        startOffset += selection.contentLength;
+-        endOffset = startOffset;
+-        continue;
+-      }
+-      final int selectionStartNormalized = min(
+-        selection.range!.startOffset,
+-        selection.range!.endOffset,
+-      );
+-      final int selectionEndNormalized = max(
+-        selection.range!.startOffset,
+-        selection.range!.endOffset,
+-      );
+-      if (!foundStart) {
+-        // Because a RenderParagraph may split its content into multiple selectables
+-        // we have to consider at what offset a selectable starts at relative
+-        // to the RenderParagraph, when the selectable is not the start of the content.
+-        final bool shouldConsiderContentStart =
+-            index > 0 && paragraph.selectableBelongsToParagraph(selectables[index]);
+-        startOffset +=
+-            (selectionStartNormalized -
+-                    (shouldConsiderContentStart
+-                        ? paragraph
+-                              .getPositionForOffset(
+-                                selectables[index].boundingBoxes.first.centerLeft,
+-                              )
+-                              .offset
+-                        : 0))
+-                .abs();
+-        endOffset = startOffset + (selectionEndNormalized - selectionStartNormalized).abs();
+-        foundStart = true;
+-      } else {
+-        endOffset += (selectionEndNormalized - selectionStartNormalized).abs();
+-      }
+-    }
+-    assert(
+-      foundStart,
+-      'The start of the selection has not been found despite this selection delegate having an existing currentSelectionStartIndex and currentSelectionEndIndex.',
+-    );
+-    return SelectedContentRange(
+-      startOffset: forwardSelection ? startOffset : endOffset,
+-      endOffset: forwardSelection ? endOffset : startOffset,
+-    );
+-  }
+-
+-  /// Returns a [SelectedContentRange] considering the [SelectedContentRange]
+-  /// from each [Selectable] child managed under this delegate.
+-  ///
+-  /// When nothing is selected or either selection edge has not been set,
+-  /// this method will return `null`.
+-  @override
+-  SelectedContentRange? getSelection() {
+-    final selections = <_SelectionInfo>[
+-      for (final Selectable selectable in selectables)
+-        (contentLength: selectable.contentLength, range: selectable.getSelection()),
+-    ];
+-    return _calculateLocalRange(selections);
+-  }
+-
+-  // From [SelectableRegion].
+-
+-  // Clears the selection on all selectables not in the range of
+-  // currentSelectionStartIndex..currentSelectionEndIndex.
+-  //
+-  // If one of the edges does not exist, then this method will clear the selection
+-  // in all selectables except the existing edge.
+-  //
+-  // If neither of the edges exist this method immediately returns.
+-  void _flushInactiveSelections() {
+-    if (currentSelectionStartIndex == -1 && currentSelectionEndIndex == -1) {
+-      return;
+-    }
+-    if (currentSelectionStartIndex == -1 || currentSelectionEndIndex == -1) {
+-      final int skipIndex = currentSelectionStartIndex == -1
+-          ? currentSelectionEndIndex
+-          : currentSelectionStartIndex;
+-      for (var i = 0; i < selectables.length; i++) {
+-        if (i == skipIndex) {
+-          continue;
+-        }
+-        dispatchSelectionEventToChild(selectables[i], const ClearSelectionEvent());
+-      }
+-      return;
+-    }
+-    final int skipStart = min(currentSelectionStartIndex, currentSelectionEndIndex);
+-    final int skipEnd = max(currentSelectionStartIndex, currentSelectionEndIndex);
+-    for (var index = 0; index < selectables.length; index += 1) {
+-      if (index >= skipStart && index <= skipEnd) {
+-        continue;
+-      }
+-      dispatchSelectionEventToChild(selectables[index], const ClearSelectionEvent());
+-    }
+-  }
+-
+-  @override
+-  SelectionResult handleSelectionEdgeUpdate(SelectionEdgeUpdateEvent event) {
+-    if (event.granularity != TextGranularity.paragraph) {
+-      return super.handleSelectionEdgeUpdate(event);
+-    }
+-    updateLastSelectionEdgeLocation(
+-      globalSelectionEdgeLocation: event.globalPosition,
+-      forEnd: event.type == SelectionEventType.endEdgeUpdate,
+-    );
+-    if (event.type == SelectionEventType.endEdgeUpdate) {
+-      return currentSelectionEndIndex == -1
+-          ? super.handleSelectionEdgeUpdate(event)
+-          : _adjustSelection(event, isEnd: true);
+-    }
+-    return currentSelectionStartIndex == -1
+-        ? super.handleSelectionEdgeUpdate(event)
+-        : _adjustSelection(event, isEnd: false);
+-  }
+-}
+-
+-/// The length of the content that can be selected, and the range that is
+-/// selected.
+-typedef _SelectionInfo = ({int contentLength, SelectedContentRange? range});
+-
+ /// A utility class for overriding the text styles of a [TextSpan] tree.
+ // When changes are made to this class, the equivalent API in editable_text.dart
+ // must also be updated.
+diff --git a/packages/flutter/test/widgets/rich_text_test.dart b/packages/flutter/test/widgets/rich_text_test.dart
+--- a/packages/flutter/test/widgets/rich_text_test.dart
++++ b/packages/flutter/test/widgets/rich_text_test.dart
+@@ -323,4 +323,118 @@ void main() {
+     );
+     expect(tester.getSize(find.byType(RichText)), Size.zero);
+   });
++
++  group('selection registrar', () {
++    Widget richText(
++      SelectionRegistrar? registrar, {
++      Key? key,
++      Color color = const Color(0x660000FF),
++    }) {
++      return Directionality(
++        textDirection: TextDirection.ltr,
++        child: RichText(
++          key: key,
++          selectionRegistrar: registrar,
++          selectionColor: color,
++          text: const TextSpan(
++            text: 'hello ',
++            children: <InlineSpan>[
++              WidgetSpan(child: _InitCounter()),
++              TextSpan(text: ' world'),
++            ],
++          ),
++        ),
++      );
++    }
++
++    setUp(() {
++      _InitCounter.initCount = 0;
++    });
++
++    testWidgets('registers one grouped selectable and follows registrar changes', (
++      WidgetTester tester,
++    ) async {
++      final a = _RecordingRegistrar();
++      final b = _RecordingRegistrar();
++
++      await tester.pumpWidget(richText(a));
++      expect(a.selectables, hasLength(1));
++      expect(b.selectables, isEmpty);
++
++      await tester.pumpWidget(richText(b));
++      expect(a.selectables, isEmpty);
++      expect(b.selectables, hasLength(1));
++
++      await tester.pumpWidget(richText(b, color: const Color(0x6600FF00)));
++      expect(b.selectables, hasLength(1));
++      // Changing between non-null registrars keeps the state of WidgetSpans.
++      expect(_InitCounter.initCount, 1);
++
++      await tester.pumpWidget(richText(null));
++      expect(a.selectables, isEmpty);
++      expect(b.selectables, isEmpty);
++
++      await tester.pumpWidget(richText(a));
++      expect(a.selectables, hasLength(1));
++
++      await tester.pumpWidget(const SizedBox());
++      expect(a.selectables, isEmpty);
++    });
++
++    testWidgets('moves its registration when reparented with a GlobalKey', (
++      WidgetTester tester,
++    ) async {
++      final a = _RecordingRegistrar();
++      final b = _RecordingRegistrar();
++      final GlobalKey key = GlobalKey();
++
++      await tester.pumpWidget(Column(children: <Widget>[richText(a, key: key)]));
++      expect(a.selectables, hasLength(1));
++
++      await tester.pumpWidget(
++        Column(
++          children: <Widget>[
++            const SizedBox(),
++            Padding(
++              padding: const EdgeInsets.all(4),
++              child: richText(b, key: key),
++            ),
++          ],
++        ),
++      );
++      expect(a.selectables, isEmpty);
++      expect(b.selectables, hasLength(1));
++      expect(_InitCounter.initCount, 1);
++    });
++  });
++}
++
++class _RecordingRegistrar extends SelectionRegistrar {
++  final Set<Selectable> selectables = <Selectable>{};
++
++  @override
++  void add(Selectable selectable) => selectables.add(selectable);
++
++  @override
++  void remove(Selectable selectable) => selectables.remove(selectable);
++}
++
++class _InitCounter extends StatefulWidget {
++  const _InitCounter();
++
++  static int initCount = 0;
++
++  @override
++  State<_InitCounter> createState() => _InitCounterState();
++}
++
++class _InitCounterState extends State<_InitCounter> {
++  @override
++  void initState() {
++    super.initState();
++    _InitCounter.initCount += 1;
++  }
++
++  @override
++  Widget build(BuildContext context) => const SizedBox(width: 10, height: 10);
+ }
+diff --git a/packages/flutter/test/widgets/selectable_region_test.dart b/packages/flutter/test/widgets/selectable_region_test.dart
+--- a/packages/flutter/test/widgets/selectable_region_test.dart
++++ b/packages/flutter/test/widgets/selectable_region_test.dart
+@@ -4211,6 +4211,295 @@ void main() {
+       expect(paragraph.selections[0], const TextSelection(baseOffset: 124, extentOffset: 129));
+     }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+ 
++    group('RichText registered directly with the region', () {
++      // Regression tests for https://github.com/flutter/flutter/issues/196903.
++      // The RichText must select like Text.rich with the same spans.
++      const richTextKey = Key('richText');
++      SelectedContent? selectedContent;
++
++      Future<RenderParagraph> pumpRichText(
++        WidgetTester tester,
++        List<InlineSpan> children, {
++        double? width,
++      }) async {
++        selectedContent = null;
++        Widget richText = Builder(
++          builder: (BuildContext context) {
++            return RichText(
++              key: richTextKey,
++              selectionRegistrar: SelectionContainer.maybeOf(context),
++              selectionColor: const Color(0x660000FF),
++              text: TextSpan(style: DefaultTextStyle.of(context).style, children: children),
++            );
++          },
++        );
++        if (width != null) {
++          richText = SizedBox(width: width, child: richText);
++        }
++        await tester.pumpWidget(
++          TestWidgetsApp(
++            home: _selectableRegion(
++              onSelectionChanged: (SelectedContent? content) => selectedContent = content,
++              child: Column(
++                crossAxisAlignment: CrossAxisAlignment.start,
++                children: <Widget>[
++                  const Text('Before'),
++                  Row(
++                    crossAxisAlignment: CrossAxisAlignment.start,
++                    children: <Widget>[richText, const Text('Side')],
++                  ),
++                  const Text('After'),
++                ],
++              ),
++            ),
++          ),
++        );
++        return tester.renderObject<RenderParagraph>(find.byKey(richTextKey));
++      }
++
++      RenderParagraph paragraphOf(WidgetTester tester, String text) {
++        return tester.renderObject<RenderParagraph>(
++          find.descendant(of: find.text(text), matching: find.byType(RichText)),
++        );
++      }
++
++      Future<TestGesture> tripleClick(WidgetTester tester, Offset position) async {
++        final TestGesture gesture = await tester.startGesture(
++          position,
++          kind: PointerDeviceKind.mouse,
++        );
++        addTearDown(gesture.removePointer);
++        await tester.pump();
++        await gesture.up();
++        await tester.pump();
++        await gesture.down(position);
++        await tester.pump();
++        await gesture.up();
++        await tester.pump();
++        await gesture.down(position);
++        await tester.pumpAndSettle();
++        return gesture;
++      }
++
++      Future<void> tripleClickAndRelease(WidgetTester tester, Offset position) async {
++        final TestGesture gesture = await tripleClick(tester, position);
++        await gesture.up();
++        await tester.pump();
++      }
++
++      void expectNeighborsNotSelected(WidgetTester tester) {
++        for (final text in <String>['Before', 'Side', 'After']) {
++          expect(paragraphOf(tester, text).selections, isEmpty, reason: text);
++        }
++      }
++
++      const issueSpans = <InlineSpan>[
++        TextSpan(text: 'Intro\nHello world '),
++        WidgetSpan(child: SizedBox(key: Key('box'), width: 20, height: 10)),
++        TextSpan(text: ' foo bar '),
++        WidgetSpan(child: Text('inline')),
++        TextSpan(text: ' baz'),
++      ];
++
++      // The second paragraph of issueSpans spans offsets 6 to 33.
++      void expectSecondIssueParagraphSelected(WidgetTester tester, RenderParagraph paragraph) {
++        expect(paragraph.selections, const <TextSelection>[
++          TextSelection(baseOffset: 6, extentOffset: 18),
++          TextSelection(baseOffset: 19, extentOffset: 28),
++          TextSelection(baseOffset: 29, extentOffset: 33),
++        ]);
++        expect(paragraphOf(tester, 'inline').selections, const <TextSelection>[
++          TextSelection(baseOffset: 0, extentOffset: 6),
++        ]);
++        expectNeighborsNotSelected(tester);
++        expect(selectedContent?.plainText, 'Hello world  foo bar inline baz');
++      }
++
++      for (final (String position, int offset) in <(String, int)>[
++        ('before the placeholders', 14),
++        ('between the placeholders', 21),
++        ('after the placeholders', 31),
++      ]) {
++        testWidgets('triple click $position selects the whole paragraph', (
++          WidgetTester tester,
++        ) async {
++          final RenderParagraph paragraph = await pumpRichText(tester, issueSpans);
++          await tripleClickAndRelease(tester, textOffsetToPosition(paragraph, offset));
++          expectSecondIssueParagraphSelected(tester, paragraph);
++        });
++      }
++
++      testWidgets('triple click on a placeholder without text selects the whole paragraph', (
++        WidgetTester tester,
++      ) async {
++        final RenderParagraph paragraph = await pumpRichText(tester, issueSpans);
++        await tripleClickAndRelease(tester, tester.getCenter(find.byKey(const Key('box'))));
++        expectSecondIssueParagraphSelected(tester, paragraph);
++      });
++
++      testWidgets('triple click on a placeholder with text selects only that text', (
++        WidgetTester tester,
++      ) async {
++        final RenderParagraph paragraph = await pumpRichText(tester, issueSpans);
++        await tripleClickAndRelease(tester, tester.getCenter(find.text('inline')));
++        expect(paragraph.selections, isEmpty);
++        expect(selectedContent?.plainText, 'inline');
++      });
++
++      testWidgets('triple click selects only the paragraph that is clicked', (
++        WidgetTester tester,
++      ) async {
++        final RenderParagraph paragraph = await pumpRichText(tester, issueSpans);
++        await tripleClickAndRelease(tester, textOffsetToPosition(paragraph, 2));
++        expect(paragraph.selections, const <TextSelection>[
++          TextSelection(baseOffset: 0, extentOffset: 6),
++        ]);
++        expect(paragraphOf(tester, 'inline').selections, isEmpty);
++        expectNeighborsNotSelected(tester);
++        expect(selectedContent?.plainText, 'Intro\n');
++      });
++
++      testWidgets('triple click then drag backward keeps the clicked paragraph', (
++        WidgetTester tester,
++      ) async {
++        final RenderParagraph paragraph = await pumpRichText(tester, issueSpans);
++        final TestGesture gesture = await tripleClick(tester, textOffsetToPosition(paragraph, 21));
++        await gesture.moveTo(tester.getCenter(find.text('Before')));
++        await tester.pump();
++        await gesture.up();
++        await tester.pump();
++        expect(selectedContent?.plainText, 'BeforeIntro\nHello world  foo bar inline baz');
++      });
++
++      testWidgets('triple click on a wrapped paragraph does not select a Text beside it', (
++        WidgetTester tester,
++      ) async {
++        final RenderParagraph paragraph = await pumpRichText(tester, const <InlineSpan>[
++          TextSpan(text: 'aaa bbb ccc ddd eee fff ggg '),
++          WidgetSpan(child: Text('W1')),
++          TextSpan(text: ' hhh iii jjj kkk lll mmm nnn ooo '),
++          WidgetSpan(child: Text('W2')),
++          TextSpan(text: ' ppp qqq rrr'),
++        ], width: 160);
++        await tripleClickAndRelease(tester, textOffsetToPosition(paragraph, 2));
++        expectNeighborsNotSelected(tester);
++        expect(
++          selectedContent?.plainText,
++          'aaa bbb ccc ddd eee fff ggg W1 hhh iii jjj kkk lll mmm nnn ooo W2 ppp qqq rrr',
++        );
++      });
++
++      testWidgets('triple click keeps the order of a placeholder before a line break', (
++        WidgetTester tester,
++      ) async {
++        RenderParagraph paragraph = await pumpRichText(tester, const <InlineSpan>[
++          TextSpan(text: 'Hello world '),
++          WidgetSpan(child: SizedBox(width: 10, height: 10)),
++          TextSpan(text: '\nNext line'),
++        ]);
++        await tripleClickAndRelease(tester, textOffsetToPosition(paragraph, 2));
++        expect(selectedContent?.plainText, 'Hello world \n');
++
++        paragraph = await pumpRichText(tester, const <InlineSpan>[
++          TextSpan(text: 'Hello world '),
++          WidgetSpan(child: Text('trail')),
++          TextSpan(text: '\nNext line'),
++        ]);
++        await tripleClickAndRelease(tester, textOffsetToPosition(paragraph, 2));
++        expect(selectedContent?.plainText, 'Hello world trail\n');
++      });
++
++      testWidgets('triple click selects a placeholder at the end of the text', (
++        WidgetTester tester,
++      ) async {
++        final RenderParagraph paragraph = await pumpRichText(tester, const <InlineSpan>[
++          TextSpan(text: 'one '),
++          WidgetSpan(child: Text('mid')),
++          TextSpan(text: ' two '),
++          WidgetSpan(child: Text('last')),
++        ]);
++        await tripleClickAndRelease(tester, textOffsetToPosition(paragraph, 1));
++        expect(selectedContent?.plainText, 'one mid two last');
++        expectNeighborsNotSelected(tester);
++      });
++
++      testWidgets('triple click on empty space after the last line selects that paragraph', (
++        WidgetTester tester,
++      ) async {
++        final RenderParagraph paragraph = await pumpRichText(tester, const <InlineSpan>[
++          TextSpan(text: 'A very long first line here\nHi '),
++          WidgetSpan(child: Text('x')),
++          TextSpan(text: ' end'),
++        ]);
++        await tripleClickAndRelease(
++          tester,
++          paragraph.localToGlobal(Offset(paragraph.size.width - 2, paragraph.size.height - 4)),
++        );
++        expect(selectedContent?.plainText, 'Hi x end');
++      });
++
++      testWidgets('can be removed while it is selected', (WidgetTester tester) async {
++        final show = ValueNotifier<bool>(true);
++        addTearDown(show.dispose);
++        final focusNode = FocusNode();
++        addTearDown(focusNode.dispose);
++        await tester.pumpWidget(
++          TestWidgetsApp(
++            home: _selectableRegion(
++              focusNode: focusNode,
++              onSelectionChanged: (SelectedContent? content) => selectedContent = content,
++              child: ValueListenableBuilder<bool>(
++                valueListenable: show,
++                builder: (BuildContext context, bool visible, Widget? child) {
++                  return Column(
++                    children: <Widget>[
++                      const Text('top'),
++                      if (visible)
++                        Builder(
++                          builder: (BuildContext context) {
++                            return RichText(
++                              selectionRegistrar: SelectionContainer.maybeOf(context),
++                              selectionColor: const Color(0x660000FF),
++                              text: const TextSpan(
++                                text: 'abc ',
++                                style: TextStyle(color: Color(0xFF000000)),
++                                children: <InlineSpan>[
++                                  WidgetSpan(child: Text('mid')),
++                                  TextSpan(text: ' def'),
++                                ],
++                              ),
++                            );
++                          },
++                        ),
++                      const Text('bottom'),
++                    ],
++                  );
++                },
++              ),
++            ),
++          ),
++        );
++        focusNode.requestFocus();
++        await tester.pump();
++        await sendKeyCombination(
++          tester,
++          const SingleActivator(LogicalKeyboardKey.keyA, control: true),
++        );
++        await tester.pump();
++        expect(selectedContent?.plainText, 'topabc mid defbottom');
++
++        show.value = false;
++        await tester.pump();
++        expect(tester.takeException(), isNull);
++        await sendKeyCombination(
++          tester,
++          const SingleActivator(LogicalKeyboardKey.keyA, control: true),
++        );
++        await tester.pump();
++        expect(selectedContent?.plainText, 'topbottom');
++      });
++    });
++
+     testWidgets(
+       'widget span is ignored if it does not contain text - non Apple',
+       (WidgetTester tester) async {

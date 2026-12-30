@@ -1,0 +1,183 @@
+diff --git a/packages/flutter/lib/src/widgets/_selectable_text_group.dart b/packages/flutter/lib/src/widgets/_selectable_text_group.dart
+index f8ba2a22..60711fcf 100644
+--- a/packages/flutter/lib/src/widgets/_selectable_text_group.dart
++++ b/packages/flutter/lib/src/widgets/_selectable_text_group.dart
+@@ -107,6 +107,30 @@ class _SelectableTextContainerDelegate extends StaticSelectionContainerDelegate
+   @override
+   Size get containerSize => paragraph.size;
+ 
++  @override
++  SelectedContent? getSelectedContent() {
++    final fragments = <({int offset, String text})>[];
++    for (final Selectable selectable in selectables) {
++      final SelectedContent? content = selectable.getSelectedContent();
++      if (content == null) {
++        continue;
++      }
++      // A selectable inside a WidgetSpan has offsets in its own text. Keep
++      // the existing container behavior when those offsets cannot be compared.
++      if (!paragraph.selectableBelongsToParagraph(selectable)) {
++        return super.getSelectedContent();
++      }
++      final SelectedContentRange range = selectable.getSelection()!;
++      fragments.add((offset: min(range.startOffset, range.endOffset), text: content.plainText));
++    }
++    if (fragments.isEmpty) {
++      return null;
++    }
++    // Screen order is not text order for RTL or mixed-direction paragraphs.
++    fragments.sort((a, b) => a.offset.compareTo(b.offset));
++    return SelectedContent(plainText: fragments.map((fragment) => fragment.text).join());
++  }
++
+   @override
+   SelectionResult handleSelectParagraph(SelectParagraphSelectionEvent event) {
+     final SelectionResult result = _handleSelectParagraph(event);
+@@ -124,6 +148,27 @@ class _SelectableTextContainerDelegate extends StaticSelectionContainerDelegate
+       return SelectionResult.next;
+     }
+ 
++    // Non-selectable placeholders split the paragraph into fragments. Each
++    // fragment can resolve the paragraph boundary from the complete text, even
++    // when their screen order differs from their logical order.
++    if (selectables.isNotEmpty &&
++        selectables.every(paragraph.selectableBelongsToParagraph) &&
++        paragraph.paintBounds.contains(paragraph.globalToLocal(event.globalPosition))) {
++      handleClearSelection(const ClearSelectionEvent());
++      final selected = <int>[];
++      for (var index = 0; index < selectables.length; index += 1) {
++        dispatchSelectionEventToChild(selectables[index], event);
++        if (selectables[index].value.status == SelectionStatus.uncollapsed) {
++          selected.add(index);
++        }
++      }
++      if (selected.isNotEmpty) {
++        currentSelectionStartIndex = selected.first;
++        currentSelectionEndIndex = selected.last;
++        return SelectionResult.end;
++      }
++    }
++
+     // First pass, if the position is on a placeholder then dispatch the selection
+     // event to the [Selectable] at the location and terminate.
+     for (var index = 0; index < selectables.length; index += 1) {
+diff --git a/packages/flutter/test/widgets/selectable_region_test.dart b/packages/flutter/test/widgets/selectable_region_test.dart
+index dbde0af4..fdcb1f8f 100644
+--- a/packages/flutter/test/widgets/selectable_region_test.dart
++++ b/packages/flutter/test/widgets/selectable_region_test.dart
+@@ -4221,12 +4221,14 @@ void main() {
+         WidgetTester tester,
+         List<InlineSpan> children, {
+         double? width,
++        TextDirection textDirection = TextDirection.ltr,
+       }) async {
+         selectedContent = null;
+         Widget richText = Builder(
+           builder: (BuildContext context) {
+             return RichText(
+               key: richTextKey,
++              textDirection: textDirection,
+               selectionRegistrar: SelectionContainer.maybeOf(context),
+               selectionColor: const Color(0x660000FF),
+               text: TextSpan(style: DefaultTextStyle.of(context).style, children: children),
+@@ -4301,6 +4303,100 @@ void main() {
+         TextSpan(text: ' baz'),
+       ];
+ 
++      for (final (String label, TextDirection direction, List<String> parts, List<String> words)
++          in <(String, TextDirection, List<String>, List<String>)>[
++            (
++              'RTL',
++              TextDirection.rtl,
++              <String>['אלף בית ', ' גימל דלת ', ' הא וו'],
++              <String>['בית', 'דלת', 'וו'],
++            ),
++            (
++              'LTR',
++              TextDirection.ltr,
++              <String>['one two ', ' three four ', ' five six'],
++              <String>['two', 'four', 'six'],
++            ),
++            (
++              'RTL bidi',
++              TextDirection.rtl,
++              <String>['Hello שלום ', ' middle אמצע ', ' סוף end'],
++              <String>['Hello', 'middle', 'end'],
++            ),
++            (
++              'LTR bidi',
++              TextDirection.ltr,
++              <String>['שלום Hello ', ' אמצע middle ', ' end סוף'],
++              <String>['Hello', 'middle', 'end'],
++            ),
++          ]) {
++        for (final double width in <double>[140, 600]) {
++          for (final String word in words) {
++            testWidgets(
++              'non-text placeholders keep logical paragraph order: $label, $width, $word',
++              (WidgetTester tester) async {
++                final RenderParagraph paragraph = await pumpRichText(
++                  tester,
++                  <InlineSpan>[
++                    TextSpan(text: parts[0]),
++                    const WidgetSpan(child: SizedBox(width: 20, height: 10)),
++                    TextSpan(text: parts[1]),
++                    const WidgetSpan(child: SizedBox(width: 20, height: 10)),
++                    TextSpan(text: parts[2]),
++                  ],
++                  width: width,
++                  textDirection: direction,
++                );
++                final int offset = paragraph.text.toPlainText().indexOf(word);
++                final TextBox box = paragraph
++                    .getBoxesForSelection(
++                      TextSelection(baseOffset: offset, extentOffset: offset + word.length),
++                    )
++                    .first;
++                await tripleClickAndRelease(tester, paragraph.localToGlobal(box.toRect().center));
++                expect(selectedContent?.plainText, parts.join());
++                expectNeighborsNotSelected(tester);
++              },
++            );
++          }
++        }
++      }
++
++      testWidgets('non-text placeholders preserve hard breaks and selection changes in RTL', (
++        WidgetTester tester,
++      ) async {
++        final RenderParagraph paragraph = await pumpRichText(
++          tester,
++          const <InlineSpan>[
++            TextSpan(text: 'אלף בית '),
++            WidgetSpan(child: SizedBox(width: 20, height: 10)),
++            TextSpan(text: ' גימל\nדלת '),
++            WidgetSpan(child: SizedBox(width: 20, height: 10)),
++            TextSpan(text: ' הא וו'),
++          ],
++          width: 160,
++          textDirection: TextDirection.rtl,
++        );
++        for (final (String word, String expected) in <(String, String)>[
++          ('בית', 'אלף בית  גימל\n'),
++          ('דלת', 'דלת  הא וו'),
++          ('בית', 'אלף בית  גימל\n'),
++        ]) {
++          final int offset = paragraph.text.toPlainText().indexOf(word);
++          final TextBox box = paragraph
++              .getBoxesForSelection(
++                TextSelection(baseOffset: offset, extentOffset: offset + word.length),
++              )
++              .first;
++          await tripleClickAndRelease(tester, paragraph.localToGlobal(box.toRect().center));
++          expect(selectedContent?.plainText, expected);
++          expectNeighborsNotSelected(tester);
++          tester.state<SelectableRegionState>(find.byType(SelectableRegion)).clearSelection();
++          await tester.pump(const Duration(milliseconds: 500));
++          expect(selectedContent, isNull);
++        }
++      });
++
+       // The second paragraph of issueSpans spans offsets 6 to 33.
+       void expectSecondIssueParagraphSelected(WidgetTester tester, RenderParagraph paragraph) {
+         expect(paragraph.selections, const <TextSelection>[
