@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "enabled": true,
+  "repository": "palmoni5/flutter",
+  "flutterVersion": "3.50.4",
+  "frameworkRevision": "fd84ba6db81a704a5cc59ea539c3ecc244c930b3",
+  "engineSourceRevision": "9cd60c2018612c4602571f959abc20236181c996",
+  "engineRevision": "9cd60c2018612c4602571f959abc20236181c996",
+  "engineArtifactRevision": "9cd60c2018612c4602571f959abc20236181c996",
+  "engineContentHash": "6aa67838bbe1e919781ec2a6ce134be17d726f7e",
+  "dartRevision": "d3a238dfe09ec01d7a421364e6bca21e8d677ad3",
+  "skiaRevision": "0e5d8d1be81b22f5529a41cf4810dd89b63527ba",
+  "releaseIntent": "test-only",
+  "variant": "complete",
+  "depotToolsRevision": "35958655b1e171aec866a7615d22a99a737091d1",
+  "visualCppVersionPrefix": "14.44.",
+  "windowsSdkVersion": "10.0.22621.0"
+}

@@ -161,7 +161,7 @@ class AccessibilityBridge
   // See FlutterSemanticsNode in embedder.h
   typedef struct {
     int32_t id;
-    FlutterSemanticsFlags* flags;
+    FlutterSemanticsFlags flags;
     FlutterSemanticsAction actions;
     int32_t text_selection_base;
     int32_t text_selection_extent;
@@ -208,6 +208,10 @@ class AccessibilityBridge
   // Create an update that removes any nodes that will be reparented by
   // pending_semantics_updates_. Returns std::nullopt if none are reparented.
   std::optional<ui::AXTreeUpdate> CreateRemoveReparentedNodesUpdate();
+
+  // Drop the delegates of nodes that a rejected update destroyed. The tree
+  // does not report those deletions to its observers.
+  void RemoveDelegatesOfDestroyedNodes();
 
   void GetSubTreeList(const SemanticsNode& target,
                       std::vector<SemanticsNode>& result);

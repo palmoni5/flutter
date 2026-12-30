@@ -1,0 +1,559 @@
+diff --git a/engine/src/flutter/third_party/accessibility/ax/ax_node_position.cc b/engine/src/flutter/third_party/accessibility/ax/ax_node_position.cc
+--- a/engine/src/flutter/third_party/accessibility/ax/ax_node_position.cc
++++ b/engine/src/flutter/third_party/accessibility/ax/ax_node_position.cc
+@@ -250,6 +250,21 @@ bool AXNodePosition::IsInWhiteSpace() const {
+ // strings first and then taking their length, especially when the process
+ // is recursive.
+ int AXNodePosition::MaxTextOffset() const {
++  ScopedAXPositionTextLengthCache* cache =
++      ScopedAXPositionTextLengthCache::current();
++  if (!cache || IsNullPosition())
++    return ComputeMaxTextOffset();
++
++  const AXNode* anchor = GetAnchor();
++  auto iter = cache->max_text_offsets.find(anchor);
++  if (iter != cache->max_text_offsets.end())
++    return iter->second;
++  const int max_text_offset = ComputeMaxTextOffset();
++  cache->max_text_offsets.emplace(anchor, max_text_offset);
++  return max_text_offset;
++}
++
++int AXNodePosition::ComputeMaxTextOffset() const {
+   if (IsNullPosition())
+     return INVALID_OFFSET;
+ 
+@@ -258,19 +273,20 @@ int AXNodePosition::MaxTextOffset() const {
+ 
+   const AXNode* anchor = GetAnchor();
+   BASE_DCHECK(anchor);
++  // Text boundary walks call this at every step, so the text is measured
++  // without converting it to UTF-16.
+   // TODO(nektar): Replace with PlatformChildCount when AXNodePosition and
+   // BrowserAccessibilityPosition will make one.
+   if (!AnchorChildCount()) {
+-    std::u16string value =
+-        anchor->data().GetString16Attribute(ax::mojom::StringAttribute::kValue);
+-    if (!value.empty())
+-      return value.length();
++    const size_t value_length = base::UTF16LengthOfUTF8(
++        anchor->data().GetStringAttribute(ax::mojom::StringAttribute::kValue));
++    if (value_length > 0)
++      return value_length;
+   }
+ 
+   if (anchor->IsText()) {
+-    return anchor->data()
+-        .GetString16Attribute(ax::mojom::StringAttribute::kName)
+-        .length();
++    return base::UTF16LengthOfUTF8(
++        anchor->data().GetStringAttribute(ax::mojom::StringAttribute::kName));
+   }
+ 
+   int text_length = 0;
+diff --git a/engine/src/flutter/third_party/accessibility/ax/ax_node_position.h b/engine/src/flutter/third_party/accessibility/ax/ax_node_position.h
+--- a/engine/src/flutter/third_party/accessibility/ax/ax_node_position.h
++++ b/engine/src/flutter/third_party/accessibility/ax/ax_node_position.h
+@@ -72,6 +72,8 @@ class AX_EXPORT AXNodePosition : public AXPosition<AXNodePosition, AXNode> {
+                            AXTreeID child_tree_id,
+                            AXTreeID* parent_tree_id,
+                            AXNode::AXID* parent_id);
++
++  int ComputeMaxTextOffset() const;
+ };
+ 
+ }  // namespace ui
+diff --git a/engine/src/flutter/third_party/accessibility/ax/ax_node_position_unittest.cc b/engine/src/flutter/third_party/accessibility/ax/ax_node_position_unittest.cc
+--- a/engine/src/flutter/third_party/accessibility/ax/ax_node_position_unittest.cc
++++ b/engine/src/flutter/third_party/accessibility/ax/ax_node_position_unittest.cc
+@@ -1081,6 +1081,186 @@ TEST_F(AXPositionTest, GetMaxTextOffsetUpdate) {
+   AssertTextLengthEquals(GetTree(), root_data.id, 24);
+ }
+ 
++namespace {
++
++// Unlike ToString(), does not include the text, which may split a surrogate
++// pair.
++std::string Describe(const TestPositionType& position) {
++  return std::to_string(static_cast<int>(position->kind())) + ":" +
++         std::to_string(position->anchor_id()) + ":" +
++         std::to_string(position->child_index()) + ":" +
++         std::to_string(position->text_offset()) + ":" +
++         std::to_string(static_cast<int>(position->affinity()));
++}
++
++// The line ranges that ITextProvider::GetVisibleRanges walks through, before
++// it filters them by bounds.
++std::vector<std::string> WalkVisibleLines(const TestPositionType& start) {
++  std::vector<std::string> lines;
++  TestPositionType end = start->CreatePositionAtEndOfAnchor();
++  TestPositionType line_start = start->Clone();
++  while (!line_start->IsNullPosition() && *line_start < *end) {
++    TestPositionType line_end = line_start->CreateNextLineEndPosition(
++        AXBoundaryBehavior::CrossBoundary);
++    if (line_end->IsNullPosition() || *line_end > *end) {
++      line_end = end->Clone();
++    }
++    lines.push_back(Describe(line_start) + " - " + Describe(line_end));
++    line_start = line_start->CreateNextLineStartPosition(
++        AXBoundaryBehavior::CrossBoundary);
++  }
++  return lines;
++}
++
++}  // namespace
++
++TEST_F(AXPositionTest, LineBoundariesInLongMultilingualText) {
++  // "abc", a Hebrew word, an emoji (a surrogate pair) and a euro sign: 13
++  // UTF-16 code units.
++  const std::string chunk =
++      "abc \xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D \xF0\x9F\x98\x80 \xE2\x82\xAC";
++  constexpr int kChunkLength = 13;
++  constexpr int kChunksPerLine = 40;
++  constexpr int kLineCount = 50;
++  constexpr int kLineLength = kChunkLength * kChunksPerLine;
++
++  std::string line_text;
++  for (int i = 0; i < kChunksPerLine; ++i) {
++    line_text += chunk;
++  }
++
++  AXNodeData root_data;
++  root_data.id = 1;
++  root_data.role = ax::mojom::Role::kRootWebArea;
++  std::vector<AXNodeData> nodes = {root_data};
++  for (int i = 0; i < kLineCount; ++i) {
++    AXNodeData line_data;
++    line_data.id = i + 2;
++    line_data.role = ax::mojom::Role::kStaticText;
++    line_data.SetName(line_text);
++    nodes[0].child_ids.push_back(line_data.id);
++    nodes.push_back(line_data);
++  }
++  SetTree(CreateAXTree(nodes));
++
++  AssertTextLengthEquals(GetTree(), 2, kLineLength);
++  AssertTextLengthEquals(GetTree(), root_data.id, kLineCount * kLineLength);
++
++  TestPositionType start = AXNodePosition::CreateTextPosition(
++      GetTreeID(), root_data.id, 0 /* text_offset */,
++      ax::mojom::TextAffinity::kDownstream);
++  TestPositionType end = start->CreatePositionAtEndOfAnchor();
++  ASSERT_EQ(kLineCount * kLineLength, end->text_offset());
++
++  // Walks the lines the way ITextProvider::GetVisibleRanges does.
++  int line_count = 0;
++  TestPositionType line_start = start->Clone();
++  while (!line_start->IsNullPosition() && *line_start < *end) {
++    TestPositionType line_end = line_start->CreateNextLineEndPosition(
++        AXBoundaryBehavior::CrossBoundary);
++    ASSERT_FALSE(line_end->IsNullPosition());
++    EXPECT_EQ(line_count * kLineLength, line_start->text_offset());
++    EXPECT_EQ((line_count + 1) * kLineLength, line_end->text_offset());
++    ++line_count;
++    line_start = line_start->CreateNextLineStartPosition(
++        AXBoundaryBehavior::CrossBoundary);
++  }
++  EXPECT_EQ(kLineCount, line_count);
++
++  const std::vector<std::string> lines = WalkVisibleLines(start);
++  ScopedAXPositionTextLengthCache text_length_cache;
++  EXPECT_EQ(lines, WalkVisibleLines(start));
++}
++
++TEST_F(AXPositionTest, TextLengthCacheKeepsPositionsUnchanged) {
++  // ++1 kRootWebArea
++  // ++++2 kGenericContainer
++  // ++++++3 kStaticText "a <emoji>"
++  // ++++++4 kStaticText ""
++  // ++++++5 kStaticText "<Hebrew word>"
++  // ++++6 kGenericContainer ignored
++  // ++++++7 kStaticText "hid"
++  // ++++8 kButton
++  // ++++9 kLineBreak "\n"
++  // ++++10 kTextField value="val"
++  // ++++11 kStaticText "more"
++  // ++++12 kStaticText "L1L2"
++  // ++++++13 kInlineTextBox "L1"
++  // ++++++14 kInlineTextBox "L2"
++  // ++++15 kStaticText "end <euro sign>"
++  std::vector<AXNodeData> nodes(15);
++  for (size_t i = 0; i < nodes.size(); ++i) {
++    nodes[i].id = static_cast<AXNode::AXID>(i + 1);
++    nodes[i].role = ax::mojom::Role::kStaticText;
++  }
++  nodes[0].role = ax::mojom::Role::kRootWebArea;
++  nodes[0].child_ids = {2, 6, 8, 9, 10, 11, 12, 15};
++  nodes[1].role = ax::mojom::Role::kGenericContainer;
++  nodes[1].child_ids = {3, 4, 5};
++  nodes[2].SetName("a \xF0\x9F\x98\x80");
++  nodes[4].SetName("\xD7\xA9\xD7\x9C");
++  nodes[5].role = ax::mojom::Role::kGenericContainer;
++  nodes[5].AddState(ax::mojom::State::kIgnored);
++  nodes[5].child_ids = {7};
++  nodes[6].SetName("hid");
++  nodes[7].role = ax::mojom::Role::kButton;
++  nodes[8].role = ax::mojom::Role::kLineBreak;
++  nodes[8].SetName("\n");
++  nodes[9].role = ax::mojom::Role::kTextField;
++  nodes[9].SetValue("val");
++  nodes[10].SetName("more");
++  nodes[11].SetName("L1L2");
++  nodes[11].child_ids = {13, 14};
++  nodes[12].role = ax::mojom::Role::kInlineTextBox;
++  nodes[12].SetName("L1");
++  nodes[13].role = ax::mojom::Role::kInlineTextBox;
++  nodes[13].SetName("L2");
++  nodes[14].SetName("end \xE2\x82\xAC");
++  SetTree(CreateAXTree(nodes));
++
++  const auto describe_positions = [this, &nodes]() {
++    std::vector<std::string> results;
++    for (const AXNodeData& node : nodes) {
++      for (ax::mojom::TextAffinity affinity :
++           {ax::mojom::TextAffinity::kDownstream,
++            ax::mojom::TextAffinity::kUpstream}) {
++        TestPositionType start = AXNodePosition::CreateTextPosition(
++            GetTreeID(), node.id, 0 /* text_offset */, affinity);
++        const int max_text_offset = start->MaxTextOffset();
++        results.push_back(Describe(start) + " max " +
++                          std::to_string(max_text_offset));
++        for (int offset = 0; offset <= max_text_offset; ++offset) {
++          TestPositionType position = AXNodePosition::CreateTextPosition(
++              GetTreeID(), node.id, offset, affinity);
++          results.push_back(Describe(position));
++          results.push_back(Describe(position->AsLeafTextPosition()));
++          results.push_back(Describe(position->AsTreePosition()));
++          results.push_back(
++              Describe(position->CreateAncestorPosition(GetTree()->root())));
++          results.push_back(Describe(position->CreatePreviousLineStartPosition(
++              AXBoundaryBehavior::CrossBoundary)));
++        }
++        // Covers the forward line boundaries.
++        if (affinity == ax::mojom::TextAffinity::kDownstream) {
++          for (const std::string& line : WalkVisibleLines(start)) {
++            results.push_back(line);
++          }
++        }
++      }
++    }
++    return results;
++  };
++
++  for (AXEmbeddedObjectBehavior behavior :
++       {AXEmbeddedObjectBehavior::kSuppressCharacter,
++        AXEmbeddedObjectBehavior::kExposeCharacter}) {
++    ScopedAXEmbeddedObjectBehaviorSetter behavior_setter(behavior);
++    const std::vector<std::string> expected = describe_positions();
++    ScopedAXPositionTextLengthCache text_length_cache;
++    EXPECT_EQ(expected, describe_positions());
++  }
++}
++
+ TEST_F(AXPositionTest, GetMaxTextOffsetAndGetTextWithGeneratedContent) {
+   // ++1 kRootWebArea
+   // ++++2 kTextField
+diff --git a/engine/src/flutter/third_party/accessibility/ax/ax_position.h b/engine/src/flutter/third_party/accessibility/ax/ax_position.h
+--- a/engine/src/flutter/third_party/accessibility/ax/ax_position.h
++++ b/engine/src/flutter/third_party/accessibility/ax/ax_position.h
+@@ -13,6 +13,7 @@
+ #include <stack>
+ #include <string>
+ #include <type_traits>
++#include <unordered_map>
+ #include <utility>
+ #include <vector>
+ 
+@@ -115,6 +116,40 @@ class AX_EXPORT ScopedAXEmbeddedObjectBehaviorSetter {
+   AXEmbeddedObjectBehavior prev_behavior_;
+ };
+ 
++// While alive, remembers text lengths of anchors on this thread. Nothing that
++// affects them, e.g. the tree, may change meanwhile: keep it to one API call.
++class ScopedAXPositionTextLengthCache {
++ public:
++  ScopedAXPositionTextLengthCache()
++      : previous_(current_),
++        embedded_object_behavior_(g_ax_embedded_object_behavior) {
++    current_ = this;
++  }
++  ~ScopedAXPositionTextLengthCache() { current_ = previous_; }
++  ScopedAXPositionTextLengthCache(const ScopedAXPositionTextLengthCache&) =
++      delete;
++  ScopedAXPositionTextLengthCache& operator=(
++      const ScopedAXPositionTextLengthCache&) = delete;
++
++  static ScopedAXPositionTextLengthCache* current() {
++    // The cached lengths depend on the embedded object behavior.
++    BASE_DCHECK(!current_ || current_->embedded_object_behavior_ ==
++                                 g_ax_embedded_object_behavior);
++    return current_;
++  }
++
++  // Anchor to its MaxTextOffset().
++  std::unordered_map<const void*, int> max_text_offsets;
++  // Anchor to the text offset of each of its children, followed by the total.
++  std::unordered_map<const void*, std::vector<int>> child_text_offsets;
++
++ private:
++  static inline thread_local ScopedAXPositionTextLengthCache* current_ =
++      nullptr;
++  ScopedAXPositionTextLengthCache* const previous_;
++  const AXEmbeddedObjectBehavior embedded_object_behavior_;
++};
++
+ // Forward declarations.
+ template <class AXPositionType, class AXNodeType>
+ class AXPosition;
+@@ -1309,6 +1344,28 @@ class AXPosition {
+     AXPositionInstance text_position = AsTextPosition();
+     int adjusted_offset = text_position->text_offset_;
+     do {
++      if (const std::vector<int>* offsets =
++              text_position->GetCachedChildTextOffsets()) {
++        // Binary search for the child that the loop below would choose. It
++        // relies on child text offsets never decreasing.
++        int low = 0;
++        int high = text_position->AnchorChildCount() - 1;
++        while (low < high) {
++          const int mid = low + (high - low) / 2;
++          if (adjusted_offset > (*offsets)[mid] &&
++              (adjusted_offset > (*offsets)[mid + 1] ||
++               (adjusted_offset == (*offsets)[mid + 1] &&
++                affinity_ != ax::mojom::TextAffinity::kUpstream))) {
++            low = mid + 1;
++          } else {
++            high = mid;
++          }
++        }
++        adjusted_offset -= (*offsets)[low];
++        text_position = text_position->CreateChildPositionAt(low);
++        continue;
++      }
++
+       AXPositionInstance child_position =
+           text_position->CreateChildPositionAt(0);
+       BASE_DCHECK(child_position);
+@@ -3242,6 +3299,13 @@ class AXPosition {
+     if (parent_position->IsNullPosition())
+       return 0;
+ 
++    const int child_index = parent_position->child_index();
++    if (const std::vector<int>* offsets =
++            parent_position->GetCachedChildTextOffsets()) {
++      if (child_index >= 0 && child_index < static_cast<int>(offsets->size()))
++        return (*offsets)[child_index];
++    }
++
+     int offset_in_parent = 0;
+     for (int i = 0; i < parent_position->child_index(); ++i) {
+       AXPositionInstance child = parent_position->CreateChildPositionAt(i);
+@@ -3251,6 +3315,26 @@ class AXPosition {
+     return offset_in_parent;
+   }
+ 
++  // The text offset of each child in our anchor followed by the total, or
++  // nullptr when no ScopedAXPositionTextLengthCache is alive.
++  const std::vector<int>* GetCachedChildTextOffsets() const {
++    ScopedAXPositionTextLengthCache* cache =
++        ScopedAXPositionTextLengthCache::current();
++    if (!cache || IsNullPosition())
++      return nullptr;
++
++    auto [it, inserted] = cache->child_text_offsets.try_emplace(GetAnchor());
++    if (inserted) {
++      int offset = 0;
++      it->second.push_back(offset);
++      for (int i = 0; i < AnchorChildCount(); ++i) {
++        offset += CreateChildPositionAt(i)->MaxTextOffsetInParent();
++        it->second.push_back(offset);
++      }
++    }
++    return &it->second;
++  }
++
+   void Initialize(AXPositionKind kind,
+                   AXTreeID tree_id,
+                   int32_t anchor_id,
+diff --git a/engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win.cc b/engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win.cc
+--- a/engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win.cc
++++ b/engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win.cc
+@@ -121,6 +121,10 @@ HRESULT AXPlatformNodeTextProviderWin::GetVisibleRanges(
+     SAFEARRAY** visible_ranges) {
+   UIA_VALIDATE_TEXTPROVIDER_CALL();
+ 
++  // The line walk below measures this node's text at every step, which is
++  // quadratic in the number of lines without this cache.
++  ScopedAXPositionTextLengthCache text_length_cache;
++
+   const AXPlatformNodeDelegate* delegate = owner()->GetDelegate();
+ 
+   // Get the Clipped Frame Bounds of the current node, not from the root,
+diff --git a/engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win_unittest.cc b/engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win_unittest.cc
+--- a/engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win_unittest.cc
++++ b/engine/src/flutter/third_party/accessibility/ax/platform/ax_platform_node_textprovider_win_unittest.cc
+@@ -262,6 +262,61 @@ TEST_F(AXPlatformNodeTextProviderTest, ITextProviderRangeFromChild) {
+       other_root_node_raw.Get(), &text_range_provider));
+ }
+ 
++TEST_F(AXPlatformNodeTextProviderTest, ITextProviderGetVisibleRangesManyLines) {
++  constexpr int kLineCount = 20;
++  AXTreeUpdate update;
++  update.tree_data.tree_id = AXTreeID::CreateNewAXTreeID();
++  update.has_tree_data = true;
++  update.root_id = 1;
++  AXNodeData root_data;
++  root_data.id = 1;
++  root_data.role = ax::mojom::Role::kRootWebArea;
++  root_data.relative_bounds.bounds = gfx::RectF(0, 0, 400, 20 * kLineCount);
++  std::vector<std::wstring> line_texts;
++  for (int i = 0; i < kLineCount; ++i) {
++    AXNodeData line_data;
++    line_data.id = i + 2;
++    line_data.role = ax::mojom::Role::kStaticText;
++    // A Hebrew word and an emoji (a surrogate pair) after the line number.
++    line_data.SetName(std::to_string(i) +
++                      " \xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D \xF0\x9F\x98\x80");
++    line_data.relative_bounds.bounds = gfx::RectF(0, 20 * i, 400, 20);
++    line_texts.push_back(std::to_wstring(i) + L" שלום " + L"\U0001F600");
++    root_data.child_ids.push_back(line_data.id);
++    update.nodes.push_back(line_data);
++  }
++  update.nodes.insert(update.nodes.begin(), root_data);
++  Init(update);
++
++  AXNode* root_node = GetRootAsAXNode();
++  AXPlatformNodeWin* owner =
++      static_cast<AXPlatformNodeWin*>(AXPlatformNodeFromNode(root_node));
++  ComPtr<IRawElementProviderSimple> root_node_raw =
++      QueryInterfaceFromNode<IRawElementProviderSimple>(root_node);
++  ComPtr<ITextProvider> text_provider;
++  EXPECT_HRESULT_SUCCEEDED(
++      root_node_raw->GetPatternProvider(UIA_TextPatternId, &text_provider));
++
++  base::win::ScopedSafearray visible_ranges;
++  EXPECT_HRESULT_SUCCEEDED(
++      text_provider->GetVisibleRanges(visible_ranges.Receive()));
++  LONG upper_bound = -1;
++  ASSERT_HRESULT_SUCCEEDED(
++      SafeArrayGetUBound(visible_ranges.Get(), 1, &upper_bound));
++  ASSERT_EQ(kLineCount - 1, upper_bound);
++
++  for (LONG i = 0; i < kLineCount; ++i) {
++    ComPtr<ITextRangeProvider> range;
++    ASSERT_HRESULT_SUCCEEDED(
++        SafeArrayGetElement(visible_ranges.Get(), &i,
++                            reinterpret_cast<void**>(range.GetAddressOf())));
++    SetOwner(owner, range.Get());
++    base::win::ScopedBstr text;
++    EXPECT_HRESULT_SUCCEEDED(range->GetText(-1, text.Receive()));
++    EXPECT_EQ(line_texts[i], std::wstring(text.Get())) << "line " << i;
++  }
++}
++
+ TEST_F(AXPlatformNodeTextProviderTest,
+        ITextProviderRangeFromChildMultipleChildren) {
+   const int ROOT_ID = 1;
+diff --git a/engine/src/flutter/third_party/accessibility/ax/platform/test_ax_node_wrapper.cc b/engine/src/flutter/third_party/accessibility/ax/platform/test_ax_node_wrapper.cc
+--- a/engine/src/flutter/third_party/accessibility/ax/platform/test_ax_node_wrapper.cc
++++ b/engine/src/flutter/third_party/accessibility/ax/platform/test_ax_node_wrapper.cc
+@@ -180,6 +180,8 @@ gfx::Rect TestAXNodeWrapper::GetBoundsRect(
+     const AXClippingBehavior clipping_behavior,
+     AXOffscreenResult* offscreen_result) const {
+   switch (coordinate_system) {
++    // For unit testing purposes, assume a single frame filling the screen.
++    case AXCoordinateSystem::kFrame:
+     case AXCoordinateSystem::kScreenPhysicalPixels:
+       // For unit testing purposes, assume a device scale factor of 1 and fall
+       // through.
+@@ -198,7 +200,6 @@ gfx::Rect TestAXNodeWrapper::GetBoundsRect(
+       return gfx::ToEnclosingRect(bounds);
+     }
+     case AXCoordinateSystem::kRootFrame:
+-    case AXCoordinateSystem::kFrame:
+       BASE_UNREACHABLE();
+       return gfx::Rect();
+   }
+@@ -211,6 +212,8 @@ gfx::Rect TestAXNodeWrapper::GetInnerTextRangeBoundsRect(
+     const AXClippingBehavior clipping_behavior,
+     AXOffscreenResult* offscreen_result) const {
+   switch (coordinate_system) {
++    // For unit testing purposes, assume a single frame filling the screen.
++    case AXCoordinateSystem::kFrame:
+     case AXCoordinateSystem::kScreenPhysicalPixels:
+     // For unit testing purposes, assume a device scale factor of 1 and fall
+     // through.
+@@ -243,7 +246,6 @@ gfx::Rect TestAXNodeWrapper::GetInnerTextRangeBoundsRect(
+       return gfx::ToEnclosingRect(bounds);
+     }
+     case AXCoordinateSystem::kRootFrame:
+-    case AXCoordinateSystem::kFrame:
+       BASE_UNREACHABLE();
+       return gfx::Rect();
+   }
+diff --git a/engine/src/flutter/third_party/accessibility/base/string_utils.cc b/engine/src/flutter/third_party/accessibility/base/string_utils.cc
+--- a/engine/src/flutter/third_party/accessibility/base/string_utils.cc
++++ b/engine/src/flutter/third_party/accessibility/base/string_utils.cc
+@@ -68,6 +68,22 @@ std::u16string UTF8ToUTF16(std::string src) {
+   return fml::Utf8ToUtf16(src);
+ }
+ 
++size_t UTF16LengthOfUTF8(const std::string& src) {
++  size_t length = 0;
++  // Stops at the first NUL, as UTF8ToUTF16 does.
++  for (const char* c = src.c_str(); *c != '\0'; ++c) {
++    const unsigned char byte = static_cast<unsigned char>(*c);
++    if ((byte & 0xC0) != 0x80) {
++      ++length;
++    }
++    // A four-byte sequence becomes a surrogate pair.
++    if (byte >= 0xF0) {
++      ++length;
++    }
++  }
++  return length;
++}
++
+ std::string UTF16ToUTF8(std::u16string src) {
+   return fml::Utf16ToUtf8(src);
+ }
+diff --git a/engine/src/flutter/third_party/accessibility/base/string_utils.h b/engine/src/flutter/third_party/accessibility/base/string_utils.h
+--- a/engine/src/flutter/third_party/accessibility/base/string_utils.h
++++ b/engine/src/flutter/third_party/accessibility/base/string_utils.h
+@@ -25,6 +25,9 @@ std::string StringPrintf(const std::string& format, Args... args) {
+ 
+ std::u16string ASCIIToUTF16(std::string src);
+ std::u16string UTF8ToUTF16(std::string src);
++// The length of UTF8ToUTF16(src) for valid UTF-8, computed without
++// converting |src|.
++size_t UTF16LengthOfUTF8(const std::string& src);
+ std::string UTF16ToUTF8(std::u16string src);
+ 
+ std::u16string NumberToString16(unsigned int number);
+diff --git a/engine/src/flutter/third_party/accessibility/base/string_utils_unittest.cc b/engine/src/flutter/third_party/accessibility/base/string_utils_unittest.cc
+--- a/engine/src/flutter/third_party/accessibility/base/string_utils_unittest.cc
++++ b/engine/src/flutter/third_party/accessibility/base/string_utils_unittest.cc
+@@ -37,6 +37,22 @@ TEST(StringUtilsTest, canUTF8ToUTF16) {
+   EXPECT_EQ(UTF8ToUTF16(utf8).compare(u"äåè"), 0);
+ }
+ 
++TEST(StringUtilsTest, UTF16LengthOfUTF8MatchesUTF8ToUTF16) {
++  const std::string strings[] = {
++      "",
++      "abc",
++      "\xC3\xA4\xC3\xA5\xC3\xA8",              // äåè
++      "\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D abc",  // Hebrew and ASCII
++      "\xE2\x82\xAC\xE0\xA4\xB9",              // Three-byte sequences
++      "\xF0\x9F\x98\x80\xF0\x9F\x91\x8D",      // Surrogate pairs
++      std::string("ab\0cd", 5),                // Embedded NUL
++  };
++  for (const std::string& utf8 : strings) {
++    EXPECT_EQ(UTF16LengthOfUTF8(utf8), UTF8ToUTF16(utf8).length()) << utf8;
++  }
++  EXPECT_EQ(UTF16LengthOfUTF8("a\xF0\x9F\x98\x80"), 3u);
++}
++
+ TEST(StringUtilsTest, canUTF16ToUTF8) {
+   std::u16string utf16 = u"äåè";
+   EXPECT_EQ(UTF16ToUTF8(utf16).compare("äåè"), 0);
+

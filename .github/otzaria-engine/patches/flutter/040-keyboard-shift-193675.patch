@@ -1,0 +1,228 @@
+diff --git a/engine/src/flutter/shell/platform/windows/keyboard_manager.cc b/engine/src/flutter/shell/platform/windows/keyboard_manager.cc
+--- a/engine/src/flutter/shell/platform/windows/keyboard_manager.cc
++++ b/engine/src/flutter/shell/platform/windows/keyboard_manager.cc
+@@ -87,6 +87,27 @@ uint16_t ResolveKeyCode(uint16_t original, bool extended, uint8_t scancode) {
+   }
+ }
+ 
++// Returns |lparam| with the scan code of a Shift key message replaced by the
++// standard ShiftLeft or ShiftRight scan code, and the extended bit cleared.
++//
++// Some sources, such as IMEs and input injection, deliver Shift with the
++// extended bit set or with a zero scan code. Such a message resolves to a
++// non-standard physical key, which the modifier synchronization never checks,
++// so Shift stays pressed in the framework after the key is released.
++// See https://github.com/flutter/flutter/issues/181907.
++LPARAM NormalizeShiftLParam(WPARAM wparam, LPARAM lparam) {
++  if (wparam != VK_SHIFT && wparam != VK_LSHIFT && wparam != VK_RSHIFT) {
++    return lparam;
++  }
++  constexpr LPARAM kScanCodeAndExtendedMask = LPARAM{0x1ff} << 16;
++  const LPARAM scancode = (lparam >> 16) & 0xff;
++  const LPARAM normalized =
++      (wparam == VK_RSHIFT || scancode == kScanCodeShiftRight)
++          ? kScanCodeShiftRight
++          : kScanCodeShiftLeft;
++  return (lparam & ~kScanCodeAndExtendedMask) | (normalized << 16);
++}
++
+ bool IsPrintable(uint32_t c) {
+   constexpr char32_t kMinPrintable = ' ';
+   constexpr char32_t kDelete = 0x7F;
+@@ -247,11 +268,12 @@ bool KeyboardManager::HandleMessage(UINT const action,
+         return false;
+       }
+ 
+-      const uint8_t scancode = (lparam >> 16) & 0xff;
+-      const bool extended = ((lparam >> 24) & 0x01) == 0x01;
++      const LPARAM key_lparam = NormalizeShiftLParam(wparam, lparam);
++      const uint8_t scancode = (key_lparam >> 16) & 0xff;
++      const bool extended = ((key_lparam >> 24) & 0x01) == 0x01;
+       // If the key is a modifier, get its side.
+       const uint16_t key_code = ResolveKeyCode(wparam, extended, scancode);
+-      const bool was_down = lparam & 0x40000000;
++      const bool was_down = key_lparam & 0x40000000;
+ 
+       // Detect a pattern of key events in order to forge a CtrlLeft up event.
+       // See |IsKeyDownAltRight| for explanation.
+@@ -279,6 +301,7 @@ bool KeyboardManager::HandleMessage(UINT const action,
+       }
+ 
+       current_session_.clear();
++      // Preserve the original message for redispatch if it is not handled.
+       current_session_.push_back(
+           Win32Message{.action = action, .wparam = wparam, .lparam = lparam});
+       const bool is_keydown_message =
+diff --git a/engine/src/flutter/shell/platform/windows/keyboard_unittests.cc b/engine/src/flutter/shell/platform/windows/keyboard_unittests.cc
+--- a/engine/src/flutter/shell/platform/windows/keyboard_unittests.cc
++++ b/engine/src/flutter/shell/platform/windows/keyboard_unittests.cc
+@@ -772,6 +772,159 @@ TEST_F(KeyboardTest, ShiftRightUnhandled) {
+   EXPECT_EQ(tester.RedispatchedMessageCountAndClear(), 1);
+ }
+ 
++// A Shift key down with the extended bit set must resolve to the standard
++// physical key, so that a regular key up releases it.
++//
++// Regression test for https://github.com/flutter/flutter/issues/181907.
++TEST_F(KeyboardTest, ShiftRightWithExtendedBitIsReleasedByRegularKeyUp) {
++  KeyboardTester tester{GetContext()};
++  tester.Responding(true);
++
++  // Press ShiftRight, reported with the extended bit.
++  tester.InjectKeyboardChanges(std::vector<KeyboardChange>{
++      KeyStateChange{VK_RSHIFT, true, false},
++      WmKeyDownInfo{VK_SHIFT, kScanCodeShiftRight, kExtended, kWasUp}.Build(
++          kWmResultZero)});
++
++  ASSERT_EQ(tester.key_calls.size(), 1u);
++  EXPECT_CALL_IS_EVENT(tester.key_calls[0], kFlutterKeyEventTypeDown,
++                       kPhysicalShiftRight, kLogicalShiftRight, "",
++                       kNotSynthesized);
++  tester.clear_key_calls();
++
++  // Release ShiftRight, reported without the extended bit.
++  tester.InjectKeyboardChanges(std::vector<KeyboardChange>{
++      KeyStateChange{VK_RSHIFT, false, true},
++      WmKeyUpInfo{VK_SHIFT, kScanCodeShiftRight, kNotExtended}.Build(
++          kWmResultZero)});
++
++  ASSERT_EQ(tester.key_calls.size(), 1u);
++  EXPECT_CALL_IS_EVENT(tester.key_calls[0], kFlutterKeyEventTypeUp,
++                       kPhysicalShiftRight, kLogicalShiftRight, "",
++                       kNotSynthesized);
++  tester.clear_key_calls();
++  EXPECT_EQ(tester.RedispatchedMessageCountAndClear(), 0);
++}
++
++// A Shift key down with a zero scan code must resolve to the standard
++// physical key, so that a regular key up releases it.
++//
++// Regression test for https://github.com/flutter/flutter/issues/181907.
++TEST_F(KeyboardTest, ShiftWithZeroScanCodeIsReleasedByRegularKeyUp) {
++  KeyboardTester tester{GetContext()};
++  tester.Responding(true);
++
++  // Press ShiftLeft, reported with a zero scan code.
++  tester.InjectKeyboardChanges(std::vector<KeyboardChange>{
++      KeyStateChange{VK_LSHIFT, true, false},
++      WmKeyDownInfo{VK_SHIFT, 0, kNotExtended, kWasUp}.Build(kWmResultZero)});
++
++  ASSERT_EQ(tester.key_calls.size(), 1u);
++  EXPECT_CALL_IS_EVENT(tester.key_calls[0], kFlutterKeyEventTypeDown,
++                       kPhysicalShiftLeft, kLogicalShiftLeft, "",
++                       kNotSynthesized);
++  tester.clear_key_calls();
++
++  // Release ShiftLeft, reported with its regular scan code.
++  tester.InjectKeyboardChanges(std::vector<KeyboardChange>{
++      KeyStateChange{VK_LSHIFT, false, true},
++      WmKeyUpInfo{VK_SHIFT, kScanCodeShiftLeft, kNotExtended}.Build(
++          kWmResultZero)});
++
++  ASSERT_EQ(tester.key_calls.size(), 1u);
++  EXPECT_CALL_IS_EVENT(tester.key_calls[0], kFlutterKeyEventTypeUp,
++                       kPhysicalShiftLeft, kLogicalShiftLeft, "",
++                       kNotSynthesized);
++  tester.clear_key_calls();
++  EXPECT_EQ(tester.RedispatchedMessageCountAndClear(), 0);
++}
++
++// Non-standard Shift messages are normalized for the framework, but are
++// redispatched to the system unchanged when the framework does not handle them.
++//
++// Regression test for https://github.com/flutter/flutter/issues/181907.
++TEST_F(KeyboardTest, ShiftWithExtendedBitIsRedispatchedUnchanged) {
++  KeyboardTester tester{GetContext()};
++  tester.Responding(false);
++
++  const Win32Message key_down =
++      WmKeyDownInfo{VK_SHIFT, kScanCodeShiftRight, kExtended, kWasUp}.Build(
++          kWmResultZero);
++  tester.InjectKeyboardChanges(std::vector<KeyboardChange>{
++      KeyStateChange{VK_RSHIFT, true, false}, key_down});
++
++  ASSERT_EQ(tester.key_calls.size(), 1u);
++  EXPECT_CALL_IS_EVENT(tester.key_calls[0], kFlutterKeyEventTypeDown,
++                       kPhysicalShiftRight, kLogicalShiftRight, "",
++                       kNotSynthesized);
++  tester.clear_key_calls();
++
++  const auto& redispatched = tester.GetWindow().RedispatchedMessages();
++  ASSERT_EQ(redispatched.size(), 1u);
++  EXPECT_EQ(redispatched.front().message, key_down.message);
++  EXPECT_EQ(redispatched.front().wParam, key_down.wParam);
++  EXPECT_EQ(redispatched.front().lParam, key_down.lParam);
++  EXPECT_EQ(tester.RedispatchedMessageCountAndClear(), 1u);
++
++  const Win32Message key_up =
++      WmKeyUpInfo{VK_SHIFT, kScanCodeShiftRight, kExtended}.Build(
++          kWmResultZero);
++  tester.InjectKeyboardChanges(std::vector<KeyboardChange>{
++      KeyStateChange{VK_RSHIFT, false, true}, key_up});
++
++  ASSERT_EQ(tester.key_calls.size(), 1u);
++  EXPECT_CALL_IS_EVENT(tester.key_calls[0], kFlutterKeyEventTypeUp,
++                       kPhysicalShiftRight, kLogicalShiftRight, "",
++                       kNotSynthesized);
++  tester.clear_key_calls();
++
++  ASSERT_EQ(redispatched.size(), 1u);
++  EXPECT_EQ(redispatched.front().message, key_up.message);
++  EXPECT_EQ(redispatched.front().wParam, key_up.wParam);
++  EXPECT_EQ(redispatched.front().lParam, key_up.lParam);
++  EXPECT_EQ(tester.RedispatchedMessageCountAndClear(), 1u);
++}
++
++TEST_F(KeyboardTest, ShiftWithZeroScanCodeIsRedispatchedUnchanged) {
++  KeyboardTester tester{GetContext()};
++  tester.Responding(false);
++
++  const Win32Message key_down =
++      WmKeyDownInfo{VK_SHIFT, 0, kNotExtended, kWasUp}.Build(kWmResultZero);
++  tester.InjectKeyboardChanges(std::vector<KeyboardChange>{
++      KeyStateChange{VK_LSHIFT, true, false}, key_down});
++
++  ASSERT_EQ(tester.key_calls.size(), 1u);
++  EXPECT_CALL_IS_EVENT(tester.key_calls[0], kFlutterKeyEventTypeDown,
++                       kPhysicalShiftLeft, kLogicalShiftLeft, "",
++                       kNotSynthesized);
++  tester.clear_key_calls();
++
++  const auto& redispatched = tester.GetWindow().RedispatchedMessages();
++  ASSERT_EQ(redispatched.size(), 1u);
++  EXPECT_EQ(redispatched.front().message, key_down.message);
++  EXPECT_EQ(redispatched.front().wParam, key_down.wParam);
++  EXPECT_EQ(redispatched.front().lParam, key_down.lParam);
++  EXPECT_EQ(tester.RedispatchedMessageCountAndClear(), 1u);
++
++  const Win32Message key_up =
++      WmKeyUpInfo{VK_SHIFT, 0, kNotExtended}.Build(kWmResultZero);
++  tester.InjectKeyboardChanges(std::vector<KeyboardChange>{
++      KeyStateChange{VK_LSHIFT, false, true}, key_up});
++
++  ASSERT_EQ(tester.key_calls.size(), 1u);
++  EXPECT_CALL_IS_EVENT(tester.key_calls[0], kFlutterKeyEventTypeUp,
++                       kPhysicalShiftLeft, kLogicalShiftLeft, "",
++                       kNotSynthesized);
++  tester.clear_key_calls();
++
++  ASSERT_EQ(redispatched.size(), 1u);
++  EXPECT_EQ(redispatched.front().message, key_up.message);
++  EXPECT_EQ(redispatched.front().wParam, key_up.wParam);
++  EXPECT_EQ(redispatched.front().lParam, key_up.lParam);
++  EXPECT_EQ(tester.RedispatchedMessageCountAndClear(), 1u);
++}
++
+ TEST_F(KeyboardTest, CtrlLeftUnhandled) {
+   KeyboardTester tester{GetContext()};
+   tester.Responding(false);
+@@ -794,7 +947,7 @@ TEST_F(KeyboardTest, CtrlLeftUnhandled) {
+   // Release CtrlLeft
+   tester.InjectKeyboardChanges(std::vector<KeyboardChange>{
+       KeyStateChange{VK_LCONTROL, false, true},
+-      WmKeyUpInfo{VK_SHIFT, kScanCodeControl, kNotExtended}.Build(
++      WmKeyUpInfo{VK_CONTROL, kScanCodeControl, kNotExtended}.Build(
+           kWmResultZero)});
+ 
+   EXPECT_EQ(tester.key_calls.size(), 1);
+

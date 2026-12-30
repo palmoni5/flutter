@@ -516,6 +516,53 @@ TEST(TextInputModel, AddCodePointSelectionWideCharacter) {
   EXPECT_STREQ(model->GetText().c_str(), "A😄E");
 }
 
+// Offsets inside a surrogate pair reach the model from the framework. See
+// https://github.com/flutter/flutter/issues/181759.
+TEST(TextInputModel, AddTextWithCaretInsideSurrogatePair) {
+  auto model = std::make_unique<TextInputModel>();
+  EXPECT_TRUE(model->SetText("a\xF0\x9F\x98\x80z", TextRange(2)));
+  EXPECT_EQ(model->selection(), TextRange(1));
+  model->AddText(u"\x05D0");
+  EXPECT_EQ(model->GetText(), "a\xD7\x90\xF0\x9F\x98\x80z");
+  EXPECT_EQ(model->selection(), TextRange(2));
+
+  EXPECT_TRUE(model->SetSelection(TextRange(3)));
+  EXPECT_EQ(model->selection(), TextRange(2));
+}
+
+TEST(TextInputModel, SelectionEndingInsideSurrogatePairCoversIt) {
+  auto model = std::make_unique<TextInputModel>();
+  EXPECT_TRUE(model->SetText("a\xF0\x9F\x98\x80z"));
+  EXPECT_TRUE(model->SetSelection(TextRange(0, 2)));
+  EXPECT_EQ(model->selection(), TextRange(0, 3));
+  EXPECT_TRUE(model->SetSelection(TextRange(4, 2)));
+  EXPECT_EQ(model->selection(), TextRange(4, 1));
+  EXPECT_TRUE(model->Backspace());
+  EXPECT_EQ(model->GetText(), "a");
+}
+
+TEST(TextInputModel, ComposingRangeInsideSurrogatePairCoversIt) {
+  auto model = std::make_unique<TextInputModel>();
+  EXPECT_TRUE(
+      model->SetText("a\xF0\x9F\x98\x80z", TextRange(2), TextRange(2, 3)));
+  EXPECT_EQ(model->composing_range(), TextRange(1, 3));
+  EXPECT_EQ(model->selection(), TextRange(1));
+  EXPECT_FALSE(model->Backspace());
+
+  EXPECT_TRUE(model->SetComposingRange(TextRange(2, 4), 0));
+  EXPECT_EQ(model->composing_range(), TextRange(1, 4));
+  EXPECT_EQ(model->selection(), TextRange(1));
+  model->UpdateComposingText(u"b");
+  EXPECT_EQ(model->GetText(), "ab");
+}
+
+TEST(TextInputModel, GetTextReplacesUnpairedSurrogate) {
+  auto model = std::make_unique<TextInputModel>();
+  model->BeginComposing();
+  model->UpdateComposingText(u"a\xD83D");
+  EXPECT_EQ(model->GetText(), "a\xEF\xBF\xBD");
+}
+
 TEST(TextInputModel, AddCodePointReverseSelectionWideCharacter) {
   auto model = std::make_unique<TextInputModel>();
   model->SetText("ABCDE");

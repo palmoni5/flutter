@@ -131,10 +131,17 @@ uint64_t KeyboardKeyEmbedderHandler::GetLogicalKey(int key,
   // Normally logical keys should only be derived from key codes, but since some
   // key codes are either 0 or ambiguous (multiple keys using the same key
   // code), these keys are resolved by scan codes.
-  auto numpadIter =
-      scanCodeToLogicalMap_.find(normalizeScancode(scancode, extended));
-  if (numpadIter != scanCodeToLogicalMap_.cend())
-    return numpadIter->second;
+  // Windows reports keypad navigation through the virtual key while keeping
+  // the keypad scan code, including when Shift temporarily inverts NumLock.
+  const bool is_navigation = (key >= VK_PRIOR && key <= VK_DOWN) ||
+                             key == VK_INSERT || key == VK_DELETE ||
+                             key == VK_CLEAR;
+  if (!is_navigation) {
+    auto numpadIter =
+        scanCodeToLogicalMap_.find(normalizeScancode(scancode, extended));
+    if (numpadIter != scanCodeToLogicalMap_.cend())
+      return numpadIter->second;
+  }
 
   // Check if the keyCode is one we know about and have a mapping for.
   auto logicalIt = windowsToLogicalMap_.find(key);
