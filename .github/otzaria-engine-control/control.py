@@ -29,9 +29,9 @@ REVISION_FIELDS = (
 )
 TEST_TARGETS = (
     {
-        "target": "common_cpp_unittests", "filter": "AccessibilityBridgeTest.*",
+        "target": "common_cpp_unittests", "filter": "AccessibilityBridgeTest.*:TextInputModel.*",
         "requiredTests": ["AccessibilityBridgeTest.BasicTest"],
-        "requiredSuites": ["AccessibilityBridgeTest"],
+        "requiredSuites": ["AccessibilityBridgeTest", "TextInputModel"],
     },
     {
         "target": "accessibility_unittests", "filter": "*",
