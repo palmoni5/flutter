@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "flutter-framework-source",
   "repository": "palmoni5/flutter",
-  "branch": "otzaria-sdk/3.50.4",
+  "branch": "otzaria-sdk/3.50.4-ticker-followup",
   "releaseIntent": "test-only",
   "base": {
     "flutterVersion": "3.50.4",
@@ -12,7 +12,7 @@
     "engineContentHash": "6aa67838bbe1e919781ec2a6ce134be17d726f7e",
     "dartSdkVersion": "3.14.4"
   },
-  "frameworkSourceCommit": "634ebf7743f483186f1501a91bb38041311973be",
+  "frameworkSourceCommit": "95034073cad970d9b9062bf161e583f8820f78b0",
   "versionPolicy": "Identify this customized SDK by its full commit SHA. The Flutter tool derives a prerelease version from commits after the 3.50.4 tag; that derived string is not an official Flutter release.",
   "nativeEnginePolicy": "Native engine sources, DEPS, and bin/internal/engine.version are identical to the official base. Any custom Windows engine artifact must be packaged and validated separately.",
   "patches": [
@@ -169,6 +169,22 @@
         }
       },
       "upstreamIssue": "https://github.com/flutter/flutter/issues/198003"
+    },
+    {
+      "order": 7,
+      "file": "patches/007-otzaria-ticker-mode-registration-order.patch",
+      "sha256": "aad89b1eb2a98aa215d456ffae59be60048a2732a0043864d97cb99a2b9575e0",
+      "kind": "custom-follow-up",
+      "pullRequest": "https://github.com/flutter/flutter/pull/198004",
+      "upstreamFollowUpRevision": "352c21dee67bf97d966d23339432ac8bc662f275",
+      "appliedCommit": "95034073cad970d9b9062bf161e583f8820f78b0",
+      "appliedCommitUrl": "https://github.com/palmoni5/flutter/commit/95034073cad970d9b9062bf161e583f8820f78b0",
+      "paths": [
+        "packages/flutter/lib/src/widgets/ticker_provider.dart",
+        "packages/flutter/test/widgets/ticker_mode_test.dart"
+      ],
+      "adaptation": "Keep individual registrations in insertion order, preserving ChangeNotifier behavior for duplicate callbacks, removals and additions during dispatch, while retaining constant-time removal.",
+      "sequentialApplyCheck": "passed --whitespace=error-all"
     }
   ],
   "files": [
@@ -205,8 +221,8 @@
     {
       "path": "packages/flutter/lib/src/widgets/ticker_provider.dart",
       "baseGitBlob": "da8670b63f1d5b1bb8b0ef381d708687946c63e4",
-      "patchedGitBlob": "e4ba614226ac94c6b386be568556f6f24b5594c3",
-      "sha256": "1cd368693da32dfb199fd429bb62658e50db2e239b699a138be06fa7662093c2"
+      "patchedGitBlob": "ed5ed8ecd0caae4e909f1dec85e6809c7b865d62",
+      "sha256": "41e33ba75f24c2115faff4f3f0175c3736eae9bf10f52aec1d863541c59e77ac"
     },
     {
       "path": "packages/flutter/test/rendering/paragraph_test.dart",
@@ -229,8 +245,8 @@
     {
       "path": "packages/flutter/test/widgets/ticker_mode_test.dart",
       "baseGitBlob": "6915a4401e9170a13d394f049330997b4032d478",
-      "patchedGitBlob": "b741f1ee86066b11070b90659fa9cb1472a4a83d",
-      "sha256": "6dcfb0256ba4eaab25de90c0dbba64b6b2caa1d2b3380f585f85a9cae1408fb4"
+      "patchedGitBlob": "c042b9aa973c56742656255d7d11786406c52448",
+      "sha256": "60d9cc6d1ea1e17324a01c261fc052c4e8afea0da7ec4f00f3ae6f6fc608c4b9"
     }
   ],
   "requiredFrameworkTests": {
@@ -269,8 +285,8 @@
       "status": "The fourth patch deliberately preserves this path. This source composition does not claim to fix general RTL ordering with selectable WidgetSpan text."
     }
   ],
-  "frameworkSourceCommitUrl": "https://github.com/palmoni5/flutter/commit/634ebf7743f483186f1501a91bb38041311973be",
-  "frameworkSourceTree": "f711824ab1e41d32d9d1439cdabffc1a86cac539",
+  "frameworkSourceCommitUrl": "https://github.com/palmoni5/flutter/commit/95034073cad970d9b9062bf161e583f8820f78b0",
+  "frameworkSourceTree": "4aafae1ed456be7090899d2e837e6c242bb4b6ac",
   "localValidation": {
     "frameworkSourceCommit": "2bd9b1e9cd539a394241a9447c888324de00d9bb",
     "sourceEquivalence": "The remote source tree is identical to the locally tested source tree; every tested framework source SHA256 matches the final file manifest.",
@@ -363,7 +379,14 @@
       "reason": "App hangs of 8-42 s in ChangeNotifier.removeListener/_removeAt while unmounting a large subtree (Otzaria #5994, #6725)."
     },
     "testedOnFlutterVersion": "3.50.1",
-    "note": "Recorded on the 3.50.1 base with an identical framework delta; the SDK workflow repeats the required suites on 3.50.4."
+    "note": "Recorded on the 3.50.1 base with an identical framework delta; the SDK workflow repeats the required suites on 3.50.4.",
+    "tickerModeRegistrationOrderFollowUp": {
+      "frameworkSourceCommit": "95034073cad970d9b9062bf161e583f8820f78b0",
+      "cases": "100 deterministic operation traces compared the exact notifier implementation to ValueNotifier, including reentrant dispatch and listener mutations.",
+      "before": "The first trace diverged.",
+      "after": "All 100 traces matched.",
+      "finalGate": "Run the required Flutter widget suites on the pinned 3.50.4 base before packaging."
+    }
   },
-  "patchReplayTree": "f711824ab1e41d32d9d1439cdabffc1a86cac539"
+  "patchReplayTree": "02043863b255f829c9c54f5b95f11411212194ee"
 }
