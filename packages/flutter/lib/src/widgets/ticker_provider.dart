@@ -5,6 +5,8 @@
 /// @docImport 'package:flutter/animation.dart';
 library;
 
+import 'dart:collection';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -591,6 +593,13 @@ class _ConstantValueListenable<T> implements ValueListenable<T> {
   final T value;
 }
 
+final class _TickerModeListener extends LinkedListEntry<_TickerModeListener> {
+  _TickerModeListener(this.callback);
+
+  final VoidCallback callback;
+  late _TickerModeListener nextForCallback;
+}
+
 /// The listenable behind [TickerMode.getValuesNotifier] and
 /// [TickerMode.getNotifier].
 ///
@@ -598,15 +607,18 @@ class _ConstantValueListenable<T> implements ValueListenable<T> {
 /// unmounting that subtree removes all of them. [ChangeNotifier.removeListener]
 /// is linear in the number of listeners, which makes that quadratic: disposing
 /// tens of thousands of tickers under one [TickerMode] blocks the frame for
-/// seconds. Listeners are kept in an insertion-ordered map instead, so adding
-/// and removing one is constant time.
+/// seconds. Each registration is linked in dispatch order and indexed by its
+/// callback, so adding and removing a registration takes constant time.
 class _TickerModeNotifier<T> implements ValueListenable<T> {
   _TickerModeNotifier(this._value) {
     assert(debugMaybeDispatchCreated('widgets', '_TickerModeNotifier', this));
   }
 
-  // Each listener maps to the number of times it is registered.
-  final Map<VoidCallback, int> _listeners = <VoidCallback, int>{};
+  final LinkedList<_TickerModeListener> _listeners = LinkedList<_TickerModeListener>();
+  // Each callback's registrations form a circular queue. The map stores the
+  // newest registration, and its nextForCallback is the oldest.
+  final Map<VoidCallback, _TickerModeListener> _lastByCallback =
+      <VoidCallback, _TickerModeListener>{};
   bool _debugDisposed = false;
 
   @override
@@ -623,20 +635,27 @@ class _TickerModeNotifier<T> implements ValueListenable<T> {
   @override
   void addListener(VoidCallback listener) {
     assert(!_debugDisposed, 'A $runtimeType was used after being disposed.');
-    _listeners.update(listener, (int count) => count + 1, ifAbsent: () => 1);
+    final entry = _TickerModeListener(listener);
+    final _TickerModeListener? last = _lastByCallback[listener];
+    entry.nextForCallback = last?.nextForCallback ?? entry;
+    last?.nextForCallback = entry;
+    _lastByCallback[listener] = entry;
+    _listeners.add(entry);
   }
 
   @override
   void removeListener(VoidCallback listener) {
-    final int? count = _listeners[listener];
-    if (count == null) {
+    final _TickerModeListener? last = _lastByCallback[listener];
+    if (last == null) {
       return;
     }
-    if (count == 1) {
-      _listeners.remove(listener);
+    final _TickerModeListener first = last.nextForCallback;
+    if (identical(first, last)) {
+      _lastByCallback.remove(listener);
     } else {
-      _listeners[listener] = count - 1;
+      last.nextForCallback = first.nextForCallback;
     }
+    first.unlink();
   }
 
   void dispose() {
@@ -646,6 +665,7 @@ class _TickerModeNotifier<T> implements ValueListenable<T> {
       _debugDisposed = true;
       return true;
     }());
+    _lastByCallback.clear();
     _listeners.clear();
   }
 
@@ -656,27 +676,22 @@ class _TickerModeNotifier<T> implements ValueListenable<T> {
     }
     // Like ChangeNotifier: listeners added during this pass are not called,
     // and a listener removed by an earlier one is skipped.
-    final List<VoidCallback> listeners = _listeners.keys.toList(growable: false);
-    for (final listener in listeners) {
-      final int registrations = _listeners[listener] ?? 0;
-      for (var i = 0; i < registrations; i++) {
-        // Like ChangeNotifier, removals drop the earliest registrations first, so
-        // this one is gone once more than i have been removed during this pass.
-        if (registrations - (_listeners[listener] ?? 0) > i) {
-          continue;
-        }
-        try {
-          listener();
-        } catch (exception, stack) {
-          FlutterError.reportError(
-            FlutterErrorDetails(
-              exception: exception,
-              stack: stack,
-              library: 'widgets library',
-              context: ErrorDescription('while dispatching notifications for $runtimeType'),
-            ),
-          );
-        }
+    final List<_TickerModeListener> listeners = _listeners.toList(growable: false);
+    for (final entry in listeners) {
+      if (entry.list == null) {
+        continue;
+      }
+      try {
+        entry.callback();
+      } catch (exception, stack) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: exception,
+            stack: stack,
+            library: 'widgets library',
+            context: ErrorDescription('while dispatching notifications for $runtimeType'),
+          ),
+        );
       }
     }
   }

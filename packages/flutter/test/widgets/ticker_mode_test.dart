@@ -569,6 +569,45 @@ void main() {
     }
   });
 
+  testWidgets('TickerMode dispatches registrations in order and defers readded listeners', (
+    WidgetTester tester,
+  ) async {
+    late ValueListenable<TickerModeData> notifier;
+    Widget build(bool enabled) => TickerMode(
+      enabled: enabled,
+      child: Builder(
+        builder: (BuildContext context) {
+          notifier = TickerMode.getValuesNotifier(context);
+          return const SizedBox();
+        },
+      ),
+    );
+    await tester.pumpWidget(build(true));
+
+    final calls = <String>[];
+    void repeated() => calls.add('repeated');
+    void readded() => calls.add('readded');
+    void middle() {
+      calls.add('middle');
+      notifier.removeListener(readded);
+      notifier.addListener(readded);
+    }
+
+    notifier
+      ..addListener(repeated)
+      ..addListener(middle)
+      ..addListener(repeated)
+      ..addListener(readded);
+
+    await tester.pumpWidget(build(false));
+    expect(calls, <String>['repeated', 'middle', 'repeated']);
+
+    calls.clear();
+    notifier.removeListener(middle);
+    await tester.pumpWidget(build(true));
+    expect(calls, <String>['repeated', 'repeated', 'readded']);
+  });
+
   testWidgets('Disposing many tickers under one TickerMode unregisters all of them', (
     WidgetTester tester,
   ) async {
